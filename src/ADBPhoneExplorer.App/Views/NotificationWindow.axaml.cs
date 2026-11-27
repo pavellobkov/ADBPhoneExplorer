@@ -1,0 +1,141 @@
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using ADBPhoneExplorer.App.Services;
+using ADBPhoneExplorer.Core.Localization;
+
+namespace ADBPhoneExplorer.App.Views;
+
+/// <summary>
+/// Всплывающее уведомление о входящем звонке или сообщении (в духе MPE):
+/// появляется в правом нижнем углу, само закрывается через несколько секунд.
+/// </summary>
+public partial class NotificationWindow : Window
+{
+    private readonly DispatcherTimer _hideTimer;
+    private Action? _onAnswer;
+    private Action? _onHangUp;
+
+    public NotificationWindow()
+    {
+        InitializeComponent();
+
+        SystemDecorations = SystemDecorations.BorderOnly;
+        ShowInTaskbar = false;
+        Topmost = true;
+        CanResize = false;
+
+        _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
+        _hideTimer.Tick += (_, _) =>
+        {
+            _hideTimer.Stop();
+            Close();
+        };
+    }
+
+    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    /// <summary>Создаёт уведомление о входящем звонке с кнопками управления.</summary>
+    public static NotificationWindow ForCall(
+        string? number,
+        string? name,
+        Action? onAnswer = null,
+        Action? onHangUp = null,
+        bool showActions = true)
+    {
+        var window = new NotificationWindow();
+        window.Title = showActions ? Loc.T("Входящий звонок") : Loc.T("Пропущенный звонок");
+        window._onAnswer = onAnswer;
+        window._onHangUp = onHangUp;
+        window.Configure(
+            window.Title,
+            string.IsNullOrWhiteSpace(name) ? number ?? Loc.T("Неизвестный номер") : name,
+            number ?? string.Empty,
+            isCall: true,
+            showActions: showActions);
+
+        // Для звонка окно не закрывается само — ждём решения пользователя.
+        window._hideTimer.Interval = showActions ? TimeSpan.FromSeconds(60) : TimeSpan.FromSeconds(9);
+        return window;
+    }
+
+    /// <summary>Показывает кнопки управления звонком.</summary>
+    private void ShowCallButtons()
+    {
+        this.FindControl<StackPanel>("CallButtons")!.IsVisible = true;
+    }
+
+    private void OnAnswer(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        _onAnswer?.Invoke();
+        _hideTimer.Stop();
+        Close();
+    }
+
+    private void OnHangUp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        _onHangUp?.Invoke();
+        _hideTimer.Stop();
+        Close();
+    }
+
+    private void OnCloseNotification(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        _hideTimer.Stop();
+        Close();
+    }
+
+    /// <summary>Создаёт уведомление о новом сообщении.</summary>
+    public static NotificationWindow ForSms(string? address, string? body)
+    {
+        var window = new NotificationWindow();
+        window.Title = Loc.T("Новое сообщение");
+        window.Configure(
+            Loc.T("Новое сообщение"),
+            address ?? Loc.T("Неизвестный номер"),
+            body ?? string.Empty,
+            isCall: false);
+        return window;
+    }
+
+    private void Configure(string title, string headline, string details, bool isCall, bool showActions = true)
+    {
+        this.FindControl<TextBlock>("TitleText")!.Text = title;
+        this.FindControl<TextBlock>("HeadlineText")!.Text = headline;
+        this.FindControl<TextBlock>("DetailsText")!.Text = details;
+        this.FindControl<Avalonia.Controls.Shapes.Path>("IconPath")!.Data = Avalonia.Media.Geometry.Parse(
+            isCall
+                ? "M6.6 3h3l1.7 4.2-2 1.5a12.5 12.5 0 006 6l1.5-2L21 14.4v3a2.6 2.6 0 01-2.9 2.6C10.2 19.2 4.8 13.8 4 5.9A2.6 2.6 0 016.6 3z"
+                : "M4 4h16a1 1 0 011 1v10a1 1 0 01-1 1H9l-5 4v-4a1 1 0 01-1-1V5a1 1 0 011-1z");
+
+        Opened += (_, _) =>
+        {
+            PositionBottomRight(this);
+            _hideTimer.Start();
+
+            if (isCall && showActions)
+            {
+                ShowCallButtons();
+            }
+        };
+    }
+
+    /// <summary>Ставит окно в правый нижний угол рабочей области.</summary>
+    private static void PositionBottomRight(Window window)
+    {
+        var screen = window.Screens.Primary ?? window.Screens.All.FirstOrDefault();
+        if (screen is null)
+        {
+            return;
+        }
+
+        var area = screen.WorkingArea;
+        var scaling = screen.Scaling <= 0 ? 1 : screen.Scaling;
+        var width = (int)(window.Width * scaling);
+        var height = (int)(window.Height * scaling);
+
+        window.Position = new Avalonia.PixelPoint(
+            Math.Max(area.X, area.Right - width - 16),
+            Math.Max(area.Y, area.Bottom - height - 16));
+    }
+}

@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+        x:Class="ADBPhoneExplorer.App.Views.SmsComposeWindow"
+        x:DataType="vm:SmsComposeViewModel"
+        Title="{loc:Tr 'Написать SMS'}"
+        Width="520" Height="330"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,12">
+      <TextBlock Text="{loc:Tr 'Написать SMS'}" Classes="title" />
+      <TextBlock Text="{Binding ContactName}" Classes="muted" FontSize="12" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
+                Margin="0,12,0,0">
+      <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="11" VerticalAlignment="Center"
+                 MaxWidth="240" TextWrapping="Wrap" />
+      <Button Content="{loc:Tr 'Отмена'}" Command="{Binding CancelCommand}" IsCancel="True" MinWidth="100" />
+      <Button Content="{loc:Tr 'Отправить'}" Classes="primary" Command="{Binding SendCommand}" MinWidth="110"
+              IsDefault="True" IsEnabled="{Binding !IsBusy}" />
+    </StackPanel>
+
+    <StackPanel Spacing="10">
+      <Grid ColumnDefinitions="80,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Номер'}" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding Number}" Watermark="+7 900 000-00-00" />
+      </Grid>
+
+      <Grid ColumnDefinitions="80,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Сообщение'}" VerticalAlignment="Top" Margin="0,6,0,0" />
+        <TextBox Grid.Column="1" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap"
+                 MinHeight="110" Watermark="{loc:Tr 'Текст сообщения'}" />
+      </Grid>
+
+      <CheckBox Content="{loc:Tr 'Отправить сразу (приложение само нажмёт «Отправить» на телефоне)'}"
+                IsChecked="{Binding SendImmediately}" />
+      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                 Text="{loc:Tr 'Мгновенная отправка работает через автоматизацию интерфейса телефона: приложение открывает окно сообщения, находит кнопку «Отправить» (uiautomator) и нажимает её, а затем проверяет результат в списке отправленных. Если снять галочку — окно просто откроется с готовым текстом.'}" />
+    </StackPanel>
+  </DockPanel>
+</Window>

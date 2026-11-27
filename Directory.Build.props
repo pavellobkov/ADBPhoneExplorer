@@ -1,0 +1,20 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Цель остаётся .NET 8 (как в ТЗ), но приложение запускается и на более новых
+         рантаймах (.NET 9/10/…), если 8-го в системе нет. Это попадает в
+         ADBPhoneExplorer.runtimeconfig.json и не требует установки лишних пакетов. -->
+    <RollForward>LatestMajor</RollForward>
+    <AvaloniaVersion>11.3.13</AvaloniaVersion>
+    <AdvancedSharpAdbClientVersion>3.7.17</AdvancedSharpAdbClientVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;NU1701</NoWarn>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+
+</Project>

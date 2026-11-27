@@ -1,0 +1,226 @@
+<Window
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+        x:Class="ADBPhoneExplorer.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="{loc:Tr 'Настройки ADB Phone Explorer'}"
+        Width="940" Height="660"
+        MinWidth="780" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel Margin="18">
+
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{loc:Tr 'Настройки'}" Classes="title" />
+        <TextBlock Text="{loc:Tr 'Соединение, внешний вид и поведение приложения'}" Classes="muted" FontSize="12" />
+      </StackPanel>
+    </Grid>
+
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+      <TextBlock Text="{Binding SettingsPath}" Classes="muted" FontSize="11" VerticalAlignment="Center"
+                 TextWrapping="Wrap" MaxWidth="520" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button Content="{loc:Tr 'Отмена'}" Command="{Binding CancelCommand}" MinWidth="110" />
+        <Button Content="{loc:Tr 'Сохранить'}" Classes="primary" Command="{Binding SaveCommand}" MinWidth="110" IsDefault="True" />
+      </StackPanel>
+    </Grid>
+
+    <Grid ColumnDefinitions="210,Auto,*">
+      <Border Classes="sidebar" CornerRadius="0">
+        <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}" Margin="6">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SettingsSection">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Path Data="{Binding Icon}" Fill="{DynamicResource SkinTextBrush}" Width="14" Height="14"
+                      Stretch="Uniform" VerticalAlignment="Center" Opacity="0.8" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <Border Grid.Column="1" Width="1" Background="{DynamicResource SkinBorderBrush}" Margin="8,0" />
+
+      <ScrollViewer Grid.Column="2">
+        <StackPanel Margin="6,0,10,10">
+
+          <!-- ===================== Соединение ===================== -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsConnectionSection}">
+            <TextBlock Text="{loc:Tr 'Способ подключения'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <RadioButton GroupName="mode" Content="{loc:Tr 'USB (через ADB-сервер)'}"
+                             IsChecked="{Binding IsUsbMode}" />
+                <RadioButton GroupName="mode" Content="Wi-Fi (ADB over TCP/IP)" IsChecked="{Binding IsWifiMode}" />
+                <RadioButton GroupName="mode" Content="{loc:Tr 'Демо-режим — виртуальный телефон (без устройства)'}"
+                             IsChecked="{Binding IsDemoMode}" />
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="{loc:Tr 'Параметры ADB'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="150,*" ColumnSpacing="10">
+                  <TextBlock Text="{loc:Tr 'Путь к adb'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding AdbPath}" Watermark="{loc:Tr 'автоматически (из PATH)'}" />
+                </Grid>
+                <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="10">
+                  <TextBlock Text="{loc:Tr 'Серийный номер'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding DeviceSerial}" Watermark="{loc:Tr 'любое подключённое устройство'}" />
+                  <Button Grid.Column="2" Content="{loc:Tr 'Список устройств'}" Command="{Binding RefreshDevicesCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="150,*,80" ColumnSpacing="10">
+                  <TextBlock Text="{loc:Tr 'Wi-Fi адрес'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding WifiHost}" Watermark="192.168.1.100" />
+                  <TextBox Grid.Column="2" Text="{Binding WifiPort}" Watermark="5555" />
+                </Grid>
+                <Grid ColumnDefinitions="150,*" ColumnSpacing="10">
+                  <TextBlock Text="{loc:Tr 'Таймаут команды'}" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <NumericUpDown Value="{Binding CommandTimeout}" Minimum="5" Maximum="600" Increment="5"
+                                   FormatString="0" Width="120" />
+                    <TextBlock Text="{loc:Tr 'секунд'}" VerticalAlignment="Center" Classes="muted" />
+                  </StackPanel>
+                </Grid>
+
+                <ListBox ItemsSource="{Binding Devices}" MaxHeight="110" FontSize="12" />
+                <TextBlock Text="{Binding AdbVersionText}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="{loc:Tr 'Проверить ADB'}" Command="{Binding CheckAdbCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                         Text="{loc:Tr 'Подключение выполняется библиотекой AdvancedSharpAdbClient: приложение общается с ADB-сервером по TCP (порт 5037) и отправляет shell-команды напрямую, без запуска adb для каждой операции.'}" />
+            </Border>
+          </StackPanel>
+
+          <!-- ===================== Запуск ===================== -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsStartupSection}">
+            <TextBlock Text="{loc:Tr 'При запуске приложения'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <CheckBox Content="{loc:Tr 'Подключаться к телефону автоматически'}" IsChecked="{Binding AutoConnect}" />
+                <CheckBox Content="{loc:Tr 'Загружать контакты сразу после подключения'}" IsChecked="{Binding RefreshOnConnect}" />
+                <CheckBox Content="{loc:Tr 'Переподключаться при потере связи'}" IsChecked="{Binding ReconnectOnDrop}" />
+                <CheckBox Content="{loc:Tr 'Запоминать размер и позицию окна'}" IsChecked="{Binding RememberWindowPlacement}" />
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="{loc:Tr 'Диагностика'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <CheckBox Content="{loc:Tr 'Подробный журнал shell-команд'}"
+                          IsChecked="{Binding VerboseCommandLog}" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="{loc:Tr 'Журнал доступен в меню «Дополнительно → Журнал shell-команд»: там видны все команды, отправленные на телефон.'}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ===================== Внешний вид ===================== -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsAppearanceSection}">
+            <TextBlock Text="{loc:Tr 'Язык интерфейса'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
+                          HorizontalAlignment="Stretch" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="{loc:Tr 'Язык применяется сразу: меню, подписи и диалоги переключаются без перезапуска.'}" />
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="{loc:Tr 'Скин (тема оформления)'}" Classes="section" />
+
+            <ListBox ItemsSource="{Binding Skins}" SelectedItem="{Binding SelectedSkin}" MaxHeight="360">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SkinPreview">
+                  <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="-6" Margin="0,0,12,0">
+                      <Border Width="18" Height="18" CornerRadius="9" BorderThickness="1"
+                              BorderBrush="{DynamicResource SkinBorderBrush}"
+                              Background="{Binding WindowBrush}" />
+                      <Border Width="18" Height="18" CornerRadius="9" BorderThickness="1"
+                              BorderBrush="{DynamicResource SkinBorderBrush}"
+                              Background="{Binding AccentBrush}" />
+                      <Border Width="18" Height="18" CornerRadius="9" BorderThickness="1"
+                              BorderBrush="{DynamicResource SkinBorderBrush}"
+                              Background="{Binding SurfaceBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="1">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" />
+                      <TextBlock Text="{Binding Description}" Classes="muted" FontSize="11" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <TextBlock Text="{loc:Tr 'Схема'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <ComboBox ItemsSource="{Binding FlavourOptions}" SelectedItem="{Binding SelectedFlavour}"
+                          HorizontalAlignment="Stretch" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="{loc:Tr 'Каждый скин содержит светлую и тёмную палитру. «Как в системе» — следовать настройке Linux Mint.'}" />
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="{loc:Tr 'Интерфейс'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <CheckBox Content="{loc:Tr 'Показывать боковую панель'}" IsChecked="{Binding ShowSidebar}" />
+                <CheckBox Content="{loc:Tr 'Показывать строку состояния'}" IsChecked="{Binding ShowStatusBar}" />
+                <Grid ColumnDefinitions="150,*" ColumnSpacing="10">
+                  <TextBlock Text="{loc:Tr 'Размер шрифта'}" VerticalAlignment="Center" />
+                  <Slider Grid.Column="1" Minimum="10" Maximum="18" TickFrequency="1"
+                          Value="{Binding FontSize}" />
+                </Grid>
+                <Grid ColumnDefinitions="150,*" ColumnSpacing="10">
+                  <TextBlock Text="{loc:Tr 'Высота строк таблицы'}" VerticalAlignment="Center" />
+                  <Slider Grid.Column="1" Minimum="20" Maximum="44" TickFrequency="2"
+                          Value="{Binding RowHeight}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ===================== Поведение ===================== -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsBehaviourSection}">
+            <TextBlock Text="{loc:Tr 'При работе с контактами'}" Classes="section" />
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <CheckBox Content="{loc:Tr 'Спрашивать подтверждение перед удалением'}" IsChecked="{Binding ConfirmDelete}" />
+                <CheckBox Content="{loc:Tr 'Загружать контакты сразу после подключения'}" IsChecked="{Binding RefreshOnConnect}" />
+                <CheckBox Content="{loc:Tr 'Сортировать по фамилии (иначе — по имени)'}" IsChecked="{Binding SortByLastName}" />
+                <CheckBox Content="{loc:Tr 'Показывать контакты без имени'}" IsChecked="{Binding ShowUnnamed}" />
+                <CheckBox Content="{loc:Tr 'Показывать контакты из приложений (Telegram, WhatsApp, Viber…)'}"
+                          IsChecked="{Binding ShowAppContacts}" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="{loc:Tr 'По умолчанию загружается только записная книжка телефона — как в MyPhoneExplorer. Приложения хранят свои контакты отдельно: Telegram, WhatsApp, Viber и другие.'}" />
+                <CheckBox Content="{loc:Tr 'Открывать карточку контакта по клику в списке'}" IsChecked="{Binding OpenCardOnRowClick}" />
+                <CheckBox Content="{loc:Tr 'Показывать значок в области уведомлений'}" IsChecked="{Binding ShowTrayIcon}" />
+                <CheckBox Content="{loc:Tr 'Всплывающие уведомления о входящих звонках и SMS'}" IsChecked="{Binding ShowNotifications}" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{loc:Tr 'Соответствие MyPhoneExplorer'}" Classes="section" />
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="{loc:Tr 'Экспорт и импорт контактов выполняется в vCard 3.0 и CSV — те же форматы использует MyPhoneExplorer, поэтому файлы взаимозаменяемы.'}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</Window>

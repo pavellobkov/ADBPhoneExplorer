@@ -1,0 +1,86 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+        x:Class="ADBPhoneExplorer.App.Views.CalendarEventWindow"
+        x:DataType="vm:CalendarEventViewModel"
+        Title="{loc:Tr 'Новое событие'}"
+        Width="560" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,12">
+      <TextBlock Text="{loc:Tr 'Новое событие'}" Classes="title" />
+      <TextBlock Classes="muted" FontSize="11"
+                 Text="{loc:Tr 'Событие будет добавлено в календарь телефона и появится в месячном виде.'}" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
+                Margin="0,14,0,0">
+      <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="11" VerticalAlignment="Center"
+                 MaxWidth="260" TextWrapping="Wrap" />
+      <Button Content="{loc:Tr 'Отмена'}" Command="{Binding CancelCommand}" IsCancel="True" MinWidth="100" />
+      <Button Content="{loc:Tr 'Добавить событие'}" Classes="primary" Command="{Binding SaveCommand}"
+              MinWidth="150" IsDefault="True" IsEnabled="{Binding !IsBusy}" />
+    </StackPanel>
+
+    <StackPanel Spacing="10">
+      <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Название'}" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding Title}" Watermark="{loc:Tr 'Например, встреча с клиентом'}" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Дата'}" VerticalAlignment="Center" />
+        <CalendarDatePicker Grid.Column="1" SelectedDate="{Binding StartDate}"
+                            ToolTip.Tip="{loc:Tr 'Дата события — можно выбрать в календаре или ввести с клавиатуры'}" />
+        <TextBlock Grid.Column="2" Classes="muted" FontSize="11" VerticalAlignment="Center"
+                   Text="{loc:Tr 'Пн — первый день недели'}" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*,Auto,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Время'}" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding StartTime}" Watermark="09:00"
+                 ToolTip.Tip="{loc:Tr 'Время начала: часы и минуты, например 09:30 (можно вводить с клавиатуры)'}"
+                 IsEnabled="{Binding !AllDay}" />
+        <TextBlock Grid.Column="2" Text="—" VerticalAlignment="Center" Classes="muted" />
+        <TextBox Grid.Column="3" Text="{Binding EndTime}" Watermark="10:00"
+                 ToolTip.Tip="{loc:Tr 'Время окончания: часы и минуты, например 10:30'}"
+                 IsEnabled="{Binding !AllDay}" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Весь день'}" VerticalAlignment="Center" />
+        <CheckBox Grid.Column="1" IsChecked="{Binding AllDay}"
+                  Content="{loc:Tr 'Событие на весь день'}" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Календарь'}" VerticalAlignment="Center" />
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto">
+          <ComboBox ItemsSource="{Binding Calendars}" SelectedItem="{Binding SelectedCalendar}"
+                    PlaceholderText="{loc:Tr 'Календарь по умолчанию'}"
+                    ToolTip.Tip="{loc:Tr 'Календарь телефона, в который добавить событие'}" />
+          <Button Grid.Column="1" Classes="toolbar" Margin="6,0,0,0"
+                  Command="{Binding RefreshCalendarsCommand}"
+                  ToolTip.Tip="{loc:Tr 'Перечитать список календарей'}">
+            <Path Data="{StaticResource IconRefresh}" Fill="{DynamicResource SkinTextBrush}"
+                  Width="14" Height="14" Stretch="Uniform" />
+          </Button>
+        </Grid>
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Место'}" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding Location}" Watermark="{loc:Tr 'Офис, адрес или ссылка'}" />
+      </Grid>
+
+      <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
+        <TextBlock Text="{loc:Tr 'Описание'}" VerticalAlignment="Top" Margin="0,6,0,0" />
+        <TextBox Grid.Column="1" Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap"
+                 MinHeight="70" Watermark="{loc:Tr 'Заметка к событию'}" />
+      </Grid>
+    </StackPanel>
+  </DockPanel>
+</Window>

@@ -1,0 +1,59 @@
+<Window
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ADBPhoneExplorer.App.Views.AboutWindow"
+        Title="{loc:Tr 'О программе'}"
+        Width="620" Height="520"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel Margin="22">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+      <Button Content="{loc:Tr 'Закрыть'}" Classes="primary" Click="OnClose" MinWidth="110" IsCancel="True" IsDefault="True" />
+    </StackPanel>
+
+    <ScrollViewer>
+      <StackPanel Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <Border Width="56" Height="56" CornerRadius="12" Background="{DynamicResource SkinAccentBrush}">
+            <Path Data="{StaticResource IconPhone}" Fill="{DynamicResource SkinAccentTextBrush}"
+                  Width="30" Height="30" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="ADB Phone Explorer" Classes="title" />
+            <TextBlock Text="{loc:Tr 'Аналог MyPhoneExplorer для Linux Mint'}" Classes="muted" FontSize="12" />
+            <TextBlock Text="{loc:Tr 'Версия 1.0 · .NET 8 · Avalonia UI'}" Classes="muted" FontSize="11" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border Classes="divider" />
+
+        <TextBlock TextWrapping="Wrap" FontSize="12.5"
+                   Text="{loc:Tr 'Приложение работает с телефоном через ADB: каждая операция — это shell-команда, которую выполняет системный контент-провайдер Android (content://com.android.contacts). Клиент не требует root и не устанавливает ничего на телефон.'}" />
+
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{loc:Tr 'Использованные технологии'}" Classes="section" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• AdvancedSharpAdbClient — работа с ADB-сервером'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• Avalonia UI 11 + CommunityToolkit.Mvvm — интерфейс по паттерну MVVM'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• Контент-провайдер контактов Android (raw_contacts + data)'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• vCard 3.0 и CSV — резервное копирование и обмен с MyPhoneExplorer'}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{loc:Tr 'Возможности'}" Classes="section" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• Просмотр, поиск, сортировка и редактирование контактов'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• Создание и удаление контактов, телефоны, e-mail, адреса, мессенджеры'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• Журнал вызовов, SMS, закладки и календарь (чтение)'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• Резервные копии, импорт, multi-sync с файлом'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• 7 скинов оформления, светлая и тёмная схема'}" />
+            <TextBlock FontSize="12" Text="{loc:Tr '• Демо-режим с виртуальным телефоном для работы без устройства'}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

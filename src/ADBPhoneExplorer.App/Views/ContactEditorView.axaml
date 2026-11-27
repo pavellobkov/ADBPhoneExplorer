@@ -1,0 +1,310 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+             xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+             x:Class="ADBPhoneExplorer.App.Views.ContactEditorView"
+             x:DataType="vm:ContactEditorViewModel">
+
+    <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0" Background="{DynamicResource SkinHeaderBrush}" Padding="10,6"
+            IsVisible="{Binding IsSaving}" Margin="0,0,0,6">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <ProgressBar Width="120" Height="5" IsIndeterminate="True" VerticalAlignment="Center" />
+        <TextBlock Text="{loc:Tr 'Сохранение на телефон… (на медленных прошивках это занимает несколько секунд)'}"
+                   FontSize="11.5" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <TabControl Grid.Row="1">
+
+      <!-- ============================== Дом ============================== -->
+      <TabItem Header="{loc:Tr 'Дом'}">
+        <ScrollViewer>
+          <StackPanel Spacing="14" Margin="2,10,12,10">
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{loc:Tr 'ИМЯ'}" Classes="section" />
+
+                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                  <TextBlock Text="{loc:Tr 'Имя'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding FirstName}" Watermark="{loc:Tr 'Иван'}" />
+
+                  <TextBlock Grid.Row="1" Text="{loc:Tr 'Отчество'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MiddleName}" Watermark="{loc:Tr 'Петрович'}" />
+
+                  <TextBlock Grid.Row="2" Text="{loc:Tr 'Фамилия'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding LastName}" Watermark="{loc:Tr 'Петров'}" />
+
+                  <TextBlock Grid.Row="3" Text="{loc:Tr 'Приставка'}" VerticalAlignment="Center" />
+                  <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
+                    <TextBox Grid.Column="0" Text="{Binding Prefix}" Watermark="{loc:Tr 'г-н'}" />
+                    <TextBlock Grid.Column="1" Text="{loc:Tr 'Суффикс'}" VerticalAlignment="Center" Classes="muted" />
+                    <TextBox Grid.Column="2" Text="{Binding Suffix}" Watermark="{loc:Tr 'мл.'}" />
+                  </Grid>
+
+                  <TextBlock Grid.Row="4" Text="{loc:Tr 'Прозвище'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Nickname}" Watermark="{loc:Tr 'Псевдоним'}" />
+                </Grid>
+
+                <Border Classes="divider" />
+
+                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                  <TextBlock Text="{loc:Tr 'Группа'}" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}"
+                            DisplayMemberBinding="{Binding Title}" />
+
+                  <TextBlock Grid.Row="1" Text="{loc:Tr 'Учётная запись'}" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Accounts}"
+                            SelectedItem="{Binding SelectedAccount}" IsEnabled="{Binding CanChooseAccount}"
+                            DisplayMemberBinding="{Binding DisplayName}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding AccountText}" Classes="muted" FontSize="11"
+                             IsVisible="{Binding !CanChooseAccount}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{loc:Tr 'ЛИЧНЫЕ ТЕЛЕФОНЫ'}" Classes="section" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="link" Content="{loc:Tr '+ Добавить телефон'}"
+                          Command="{Binding AddPersonalPhoneCommand}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding PersonalPhones}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PhoneRowViewModel">
+                      <Grid ColumnDefinitions="150,*,120,Auto" ColumnSpacing="8" Margin="0,2">
+                        <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding Type}" />
+                        <TextBox Grid.Column="1" Text="{Binding Number}" Watermark="+7 900 000-00-00" />
+                        <TextBox Grid.Column="2" Text="{Binding Label}" Watermark="{loc:Tr 'метка (для «Другой»)'}" />
+                        <Button Grid.Column="3" Classes="toolbar" Command="{Binding RemoveCommand}"
+                                ToolTip.Tip="{loc:Tr 'Удалить номер'}">
+                          <Path Data="{StaticResource IconClose}" Fill="{DynamicResource SkinDangerBrush}"
+                                Width="12" Height="12" Stretch="Uniform" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="E-MAIL" Classes="section" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="link" Content="{loc:Tr '+ Добавить e-mail'}"
+                          Command="{Binding AddPersonalEmailCommand}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding PersonalEmails}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EmailRowViewModel">
+                      <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="8" Margin="0,2">
+                        <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding Type}" />
+                        <TextBox Grid.Column="1" Text="{Binding Address}" Watermark="name@example.com" />
+                        <Button Grid.Column="2" Classes="toolbar" Command="{Binding RemoveCommand}"
+                                ToolTip.Tip="{loc:Tr 'Удалить e-mail'}">
+                          <Path Data="{StaticResource IconClose}" Fill="{DynamicResource SkinDangerBrush}"
+                                Width="12" Height="12" Stretch="Uniform" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{loc:Tr 'АДРЕСА'}" Classes="section" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="link" Content="{loc:Tr '+ Добавить адрес'}"
+                          Command="{Binding AddAddressCommand}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Addresses}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AddressRowViewModel">
+                      <Border BorderBrush="{DynamicResource SkinBorderBrush}" BorderThickness="0,0,0,1"
+                              Padding="0,4,0,8" Margin="0,2">
+                        <StackPanel Spacing="8">
+                          <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="8">
+                            <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding Type}" />
+                            <TextBox Grid.Column="1" Text="{Binding Street}" Watermark="{loc:Tr 'Улица, дом, квартира'}" />
+                            <Button Grid.Column="2" Classes="toolbar" Command="{Binding RemoveCommand}"
+                                    ToolTip.Tip="{loc:Tr 'Удалить адрес'}">
+                              <Path Data="{StaticResource IconClose}" Fill="{DynamicResource SkinDangerBrush}"
+                                    Width="12" Height="12" Stretch="Uniform" />
+                            </Button>
+                          </Grid>
+                          <Grid ColumnDefinitions="2*,1.4*,1*,1.6*" ColumnSpacing="8">
+                            <TextBox Grid.Column="0" Text="{Binding City}" Watermark="{loc:Tr 'Город'}" />
+                            <TextBox Grid.Column="1" Text="{Binding Region}" Watermark="{loc:Tr 'Регион'}" />
+                            <TextBox Grid.Column="2" Text="{Binding PostCode}" Watermark="{loc:Tr 'Индекс'}" />
+                            <TextBox Grid.Column="3" Text="{Binding Country}" Watermark="{loc:Tr 'Страна'}" />
+                          </Grid>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{loc:Tr 'ПРОЧЕЕ'}" Classes="section" />
+                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                  <TextBlock Text="{loc:Tr 'День рождения'}" VerticalAlignment="Center" />
+                  <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <CalendarDatePicker Grid.Column="0" SelectedDate="{Binding BirthdayDate}"
+                                        IsEnabled="{Binding !BirthdayWithoutYear}"
+                                        Watermark="{loc:Tr 'Выберите дату или введите с клавиатуры'}"
+                                        IsTodayHighlighted="True" />
+                    <CheckBox Grid.Column="1" Content="{loc:Tr 'Без года'}"
+                              IsChecked="{Binding BirthdayWithoutYear}" VerticalAlignment="Center"
+                              ToolTip.Tip="{loc:Tr 'Известен только день и месяц (день рождения без года)'}" />
+                    <TextBox Grid.Column="2" Width="90" Text="{Binding BirthdayMonthDay}" Watermark="05-17"
+                             IsVisible="{Binding BirthdayWithoutYear}"
+                             ToolTip.Tip="{loc:Tr 'Месяц и день в формате ММ-ДД'}" />
+                  </Grid>
+
+                  <TextBlock Grid.Row="1" Text="{loc:Tr 'Заметки'}" VerticalAlignment="Top" Margin="0,6,0,0" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Note}" Watermark="{loc:Tr 'Произвольный текст'}"
+                           AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" IsVisible="False">
+              <TextBlock Text="{loc:Tr '(скрыто)'}" />
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ============================== Работа ============================== -->
+      <TabItem Header="{loc:Tr 'Работа'}">
+        <ScrollViewer>
+          <StackPanel Spacing="14" Margin="2,10,12,10">
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{loc:Tr 'ОРГАНИЗАЦИЯ'}" Classes="section" />
+                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                  <TextBlock Text="{loc:Tr 'Организация'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding Organization}" Watermark="{loc:Tr 'ООО «Ромашка»'}" />
+
+                  <TextBlock Grid.Row="1" Text="{loc:Tr 'Должность'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding JobTitle}" Watermark="{loc:Tr 'Директор'}" />
+
+                  <TextBlock Grid.Row="2" Text="{loc:Tr 'Отдел'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Department}" Watermark="{loc:Tr 'Отдел продаж'}" />
+                </Grid>
+                <Grid ColumnDefinitions="120,*" ColumnSpacing="10">
+                  <TextBlock Text="{loc:Tr 'Веб-сайт'}" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding Website}" Watermark="https://example.com" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{loc:Tr 'РАБОЧИЕ ТЕЛЕФОНЫ'}" Classes="section" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="link" Content="{loc:Tr '+ Добавить телефон'}"
+                          Command="{Binding AddWorkPhoneCommand}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding WorkPhones}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PhoneRowViewModel">
+                      <Grid ColumnDefinitions="150,*,120,Auto" ColumnSpacing="8" Margin="0,2">
+                        <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding Type}" />
+                        <TextBox Grid.Column="1" Text="{Binding Number}" Watermark="+7 495 000-00-00" />
+                        <TextBox Grid.Column="2" Text="{Binding Label}" Watermark="{loc:Tr 'метка'}" />
+                        <Button Grid.Column="3" Classes="toolbar" Command="{Binding RemoveCommand}"
+                                ToolTip.Tip="{loc:Tr 'Удалить номер'}">
+                          <Path Data="{StaticResource IconClose}" Fill="{DynamicResource SkinDangerBrush}"
+                                Width="12" Height="12" Stretch="Uniform" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{loc:Tr 'РАБОЧИЕ E-MAIL'}" Classes="section" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="link" Content="{loc:Tr '+ Добавить e-mail'}"
+                          Command="{Binding AddWorkEmailCommand}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding WorkEmails}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EmailRowViewModel">
+                      <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="8" Margin="0,2">
+                        <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding Type}" />
+                        <TextBox Grid.Column="1" Text="{Binding Address}" Watermark="name@company.com" />
+                        <Button Grid.Column="2" Classes="toolbar" Command="{Binding RemoveCommand}"
+                                ToolTip.Tip="{loc:Tr 'Удалить e-mail'}">
+                          <Path Data="{StaticResource IconClose}" Fill="{DynamicResource SkinDangerBrush}"
+                                Width="12" Height="12" Stretch="Uniform" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ============================== Мессенджеры ============================== -->
+      <TabItem Header="{loc:Tr 'Мессенджеры'}">
+        <ScrollViewer>
+          <StackPanel Spacing="14" Margin="2,10,12,10">
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{loc:Tr 'МГНОВЕННЫЕ СООБЩЕНИЯ'}" Classes="section" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="link" Content="{loc:Tr '+ Добавить аккаунт'}"
+                          Command="{Binding AddInstantMessageCommand}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding InstantMessages}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ImRowViewModel">
+                      <Grid ColumnDefinitions="150,150,*,Auto" ColumnSpacing="8" Margin="0,2">
+                        <ComboBox ItemsSource="{Binding ProtocolOptions}" SelectedItem="{Binding Protocol}" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding Type}" />
+                        <TextBox Grid.Column="2" Text="{Binding Handle}" Watermark="{loc:Tr 'логин / номер'}" />
+                        <Button Grid.Column="3" Classes="toolbar" Command="{Binding RemoveCommand}"
+                                ToolTip.Tip="{loc:Tr 'Удалить аккаунт'}">
+                          <Path Data="{StaticResource IconClose}" Fill="{DynamicResource SkinDangerBrush}"
+                                Width="12" Height="12" Stretch="Uniform" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                         Text="{loc:Tr 'Аккаунты мессенджеров хранятся в таблице data с mimetype vnd.android.cursor.item/im: data1 — идентификатор, data2 — тип, data5 — протокол.'}" />
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

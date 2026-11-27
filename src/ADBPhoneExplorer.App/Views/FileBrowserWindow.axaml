@@ -1,0 +1,107 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:ADBPhoneExplorer.App.Views"
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+        xmlns:core="using:ADBPhoneExplorer.Core.Abstractions"
+        x:Class="ADBPhoneExplorer.App.Views.FileBrowserWindow"
+        x:DataType="vm:FileBrowserViewModel"
+        Title="{loc:Tr 'Обозреватель файлов телефона'}"
+        Width="900" Height="620"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel Margin="16">
+
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,10">
+      <TextBlock Text="{loc:Tr 'Обозреватель файлов телефона'}" Classes="title" />
+      <TextBlock Text="{loc:Tr 'Файлы и папки на устройстве: скачивание, загрузка, удаление — через ADB.'}"
+                 Classes="muted" FontSize="11" />
+    </StackPanel>
+
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+      <Grid ColumnDefinitions="Auto,*">
+        <Button Classes="toolbar" Command="{Binding GoUpCommand}" ToolTip.Tip="{loc:Tr 'На уровень выше'}">
+          <Path Data="{StaticResource IconChevronLeft}" Fill="{DynamicResource SkinTextBrush}"
+                Width="14" Height="14" Stretch="Uniform" />
+        </Button>
+        <TextBox Grid.Column="1" Text="{Binding CurrentPath}" Margin="6,0,0,0"
+                 Watermark="/sdcard" ToolTip.Tip="{loc:Tr 'Путь на телефоне'}" />
+      </Grid>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0">
+        <Button Content="{loc:Tr 'Открыть'}" Command="{Binding LoadCommand}"
+                ToolTip.Tip="{loc:Tr 'Перечитать каталог'}" />
+        <Button Content="{loc:Tr 'Скачать'}" Command="{Binding DownloadCommand}"
+                ToolTip.Tip="{loc:Tr 'Сохранить выбранный файл на компьютер'}" />
+        <Button Content="{loc:Tr 'Загрузить'}" Command="{Binding UploadCommand}"
+                ToolTip.Tip="{loc:Tr 'Загрузить файл с компьютера в текущую папку'}" />
+        <Button Content="{loc:Tr 'Удалить'}" Command="{Binding DeleteCommand}"
+                ToolTip.Tip="{loc:Tr 'Удалить выбранный файл или папку'}" />
+      </StackPanel>
+    </Grid>
+
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+      <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="11" VerticalAlignment="Center"
+                 TextWrapping="Wrap" MaxWidth="600" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button Content="{loc:Tr 'Новая папка'}" Command="{Binding CreateFolderCommand}" />
+        <Button Content="{loc:Tr 'Закрыть'}" Command="{Binding CloseCommand}" Classes="primary"
+                IsCancel="True" IsDefault="True" MinWidth="100" />
+      </StackPanel>
+    </Grid>
+
+    <Grid ColumnDefinitions="220,Auto,*">
+
+      <!-- Быстрый доступ (как «External / Internal storage» в MPE) -->
+      <Border Classes="sidebar" CornerRadius="0">
+        <StackPanel Margin="8" Spacing="4">
+          <TextBlock Text="{loc:Tr 'ХРАНИЛИЩЕ'}" Classes="section" Margin="4,0,0,4" />
+          <ItemsControl ItemsSource="{Binding Shortcuts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FileShortcut">
+                <Button Classes="sidebarItem" HorizontalAlignment="Stretch"
+                        Command="{Binding $parent[Window].((vm:FileBrowserViewModel)DataContext).NavigateCommand}"
+                        CommandParameter="{Binding Path}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Data="{StaticResource IconBackup}" Fill="{DynamicResource SkinTextMutedBrush}"
+                          Width="13" Height="13" Stretch="Uniform" />
+                    <TextBlock Text="{Binding Title}" FontSize="12" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1" Width="1" Background="{DynamicResource SkinBorderBrush}" Margin="8,0" />
+
+      <DataGrid Grid.Column="2" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
+                AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True"
+                HeadersVisibility="Column" DoubleTapped="OnEntriesDoubleTapped">
+        <DataGrid.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="{loc:Tr 'Открыть'}" Command="{Binding OpenCommand}" />
+            <MenuItem Header="{loc:Tr 'Скачать'}" Command="{Binding DownloadCommand}" />
+            <MenuItem Header="{loc:Tr 'Удалить'}" Command="{Binding DeleteCommand}" />
+          </ContextMenu>
+        </DataGrid.ContextMenu>
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="{loc:Tr 'Название'}" Width="216" views:DataGridColumnSizer.Weight="2.4">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="core:RemoteFileEntry">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                  <Path Data="{StaticResource IconBookmark}" Fill="{DynamicResource SkinTextMutedBrush}"
+                        Width="12" Height="12" Stretch="Uniform" />
+                  <TextBlock Text="{Binding Name}" FontSize="12.5" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="{loc:Tr 'Размер'}" Binding="{Binding SizeText}" Width="90" views:DataGridColumnSizer.Weight="1" />
+          <DataGridTextColumn Header="{loc:Tr 'Изменён'}" Binding="{Binding DateText}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+          <DataGridTextColumn Header="{loc:Tr 'Путь'}" Binding="{Binding Path}" Width="180" views:DataGridColumnSizer.Weight="2" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </Grid>
+  </DockPanel>
+</Window>

@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        x:Class="ADBPhoneExplorer.App.Views.NotificationWindow"
+        Width="380" SizeToContent="Height" MinHeight="100"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual">
+
+  <Border Background="{DynamicResource SkinSurfaceBackground}"
+          BorderBrush="{DynamicResource SkinAccentBrush}" BorderThickness="2"
+          CornerRadius="{DynamicResource SkinCornerRadius}" Padding="12">
+    <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <Path Name="IconPath" Data="{StaticResource IconPhone}" Fill="{DynamicResource SkinAccentBrush}"
+              Width="32" Height="32" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0" />
+        <StackPanel Grid.Column="1" Spacing="3">
+          <TextBlock Name="TitleText" Classes="section" Text="{loc:Tr 'Уведомление'}" />
+          <TextBlock Name="HeadlineText" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Name="DetailsText" FontSize="12" Classes="muted" TextWrapping="Wrap" MaxHeight="38"
+                     TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Кнопки для входящего звонка -->
+      <StackPanel Name="CallButtons" Grid.Row="1" Orientation="Horizontal" Spacing="6" IsVisible="False">
+        <Button Name="AnswerButton" Content="{loc:Tr 'Взять трубку'}" Classes="primary" Click="OnAnswer"
+                ToolTip.Tip="{loc:Tr 'Принять звонок на телефоне (input keyevent HEADSETHOOK)'}" />
+        <Button Name="HangUpButton" Content="{loc:Tr 'Повесить трубку'}" Click="OnHangUp"
+                ToolTip.Tip="{loc:Tr 'Завершить звонок на телефоне (input keyevent ENDCALL)'}" />
+        <Button Name="CloseButton" Content="{loc:Tr 'Закрыть окно'}" Click="OnCloseNotification" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

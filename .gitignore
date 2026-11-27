@@ -1,0 +1,9 @@
+bin/
+obj/
+.nuget/
+*.user
+.vs/
+.idea/
+docs/screenshots/*.tmp.png
+my_notes.txt
+pictures/*.png
