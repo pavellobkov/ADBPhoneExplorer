@@ -582,6 +582,60 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     // ------------------------------------------------------------ connection --
 
+    /// <summary>
+    /// Checks that the adb executable is available and offers to download Android SDK
+    /// Platform-Tools when it is not (they cannot be shipped with the application).
+    /// </summary>
+    private async Task EnsureAdbAsync(IProgress<ProgressReport> progress)
+    {
+        var settings = _services.Settings;
+        if (settings.Connection.Mode == ConnectionMode.Demo)
+        {
+            return;
+        }
+
+        if (AdbLocator.Resolve(settings.Connection.AdbPath) is not null)
+        {
+            return;
+        }
+
+        var question = Loc.T("ADB (файл {0}) не найден. Скачать Android SDK Platform-Tools автоматически? Архив около {1} МБ, он загружается с официального сайта Google и распаковывается в папку приложения.",
+            AdbLocator.ExecutableName, PlatformToolsInstaller.ApproximateMegabytes.ToString("0"));
+
+        if (!await _services.Dialogs.ConfirmAsync(Loc.T("adb не найден"), question,
+                Loc.T("Скачать"), Loc.T("Отмена")).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        StatusText = Loc.T("Загрузка platform-tools…");
+        IsProgressVisible = true;
+
+        var downloadProgress = new Progress<double>(percent =>
+        {
+            ProgressValue = percent;
+            StatusText = Loc.T("Загрузка platform-tools: {0} %", percent.ToString("0"));
+            progress.Report(new ProgressReport(StatusText, percent));
+        });
+
+        var downloaded = await PlatformToolsInstaller
+            .EnsureAsync(progress: downloadProgress)
+            .ConfigureAwait(true);
+
+        if (string.IsNullOrWhiteSpace(downloaded))
+        {
+            StatusText = Loc.T("Не удалось скачать platform-tools");
+            await _services.Dialogs.ShowErrorAsync(Loc.T("platform-tools"),
+                Loc.T("Не удалось скачать архив. Проверьте подключение к интернету или укажите путь к adb вручную в Настройках → Соединение.")
+                ).ConfigureAwait(true);
+            return;
+        }
+
+        settings.Connection.AdbPath = downloaded;
+        _services.ApplySettings(settings);
+        StatusText = Loc.T("platform-tools установлены: {0}", downloaded);
+    }
+
     [RelayCommand]
     private async Task ConnectAsync()
     {
@@ -612,6 +666,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     ProgressValue = percent;
                 }
             });
+
+            // adb itself can be missing (a fresh Windows install has no platform-tools):
+            // offer to download it instead of failing with a library error.
+            await EnsureAdbAsync(progress).ConfigureAwait(true);
 
             var ok = await _session.ConnectAsync(_services.Settings.Connection, progress).ConfigureAwait(true);
             if (!ok)

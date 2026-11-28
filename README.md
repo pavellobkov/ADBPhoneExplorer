@@ -33,6 +33,13 @@ installed on the phone. Works on Linux (Linux Mint, Manjaro) and Windows.
 Only `dotnet` and `adb` are needed. If several .NET installations exist (`~/.dotnet` and
 `/usr/lib/dotnet`), the scripts pick a suitable one (`scripts/pick-dotnet.sh`).
 
+> **Windows: `adb.exe` is not included in the installer.** On Linux adb comes with the system package
+> (`adb` / `android-tools`), but on Windows you have to download it yourself if it is not installed
+> yet — see [Android SDK Platform-Tools](https://developer.android.com/studio/releases/platform-tools)
+> (`platform-tools-latest-windows.zip`, about 8 MB). The application can also download it for you:
+> on the first connection it offers to fetch the official archive and unpack it into its own data
+> folder, and **Settings → Connection → "Download Platform-Tools…"** does the same on demand.
+
 **Linux Mint (Ubuntu-based):**
 
 ```bash
@@ -46,8 +53,15 @@ sudo pacman -S --needed dotnet-sdk dotnet-runtime android-tools
 # then use the same ./build.sh and ./run.sh
 ```
 
-**Windows:** install the `.NET 8 SDK` and platform-tools (`adb.exe`); the app also finds
-`C:\platform-tools\adb.exe` automatically.
+**Windows:** install platform-tools (`adb.exe`) — the installer of the app does not include it.
+Either download `platform-tools-latest-windows.zip` from
+<https://developer.android.com/studio/releases/platform-tools>, unpack it and press
+**Settings → Connection → "Browse…"** to point at `adb.exe` (or put the `platform-tools` folder next
+to `ADBPhoneExplorer.exe`), or let the application download it: the first connection offers to fetch
+the official archive, and the "Download Platform-Tools…" button in the settings does the same.
+The automatic search looks in `PATH`, in `%ANDROID_HOME%`/`%ANDROID_SDK_ROOT%`, next to its own
+executable, in `%LOCALAPPDATA%\Android\Sdk\platform-tools` (the Android Studio default),
+in `%USERPROFILE%\platform-tools` and in `C:\platform-tools`.
 
 ---
 
@@ -86,9 +100,10 @@ Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.2-1-x86_64.pkg.tar.zst
 Windows: run `ADBPhoneExplorer-1.0.2-win-x64-setup.exe` (NSIS installer with Start-menu and desktop
 shortcuts plus an uninstaller) or unpack the portable `ADBPhoneExplorer-1.0.2-win-x64.zip`.
 macOS: unpack `ADBPhoneExplorer-1.0.2-osx-*.zip` and drag the `.app` bundle to `/Applications`.
-All builds are self-contained (the .NET runtime is inside). The Windows installer is compiled on
-Linux with NSIS (`makensis`); an `.msi` would need WiX on a Windows machine — WiX refuses to build
-on Linux.
+All builds are self-contained (the .NET runtime is inside), but **none of them includes `adb.exe`** —
+on Windows download Android SDK Platform-Tools (see [Requirements](#requirements)), install the
+`adb` package on Linux. The Windows installer is compiled on Linux with NSIS (`makensis`); an `.msi`
+would need WiX on a Windows machine — WiX refuses to build on Linux.
 The packages are built by `./package.sh`; the version comes from `Directory.Build.props`.
 
 ### Connecting a real phone

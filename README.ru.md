@@ -33,6 +33,13 @@
 Нужны только `dotnet` и `adb`. Если в системе несколько установок .NET (`~/.dotnet` и
 `/usr/lib/dotnet`), скрипты сами выбирают подходящую (`scripts/pick-dotnet.sh`).
 
+> **Windows: `adb.exe` в установщик не входит.** На Linux adb ставится системным пакетом
+> (`adb` / `android-tools`), а на Windows его нужно скачать самостоятельно, если он ещё не
+> установлен — см. [Android SDK Platform-Tools](https://developer.android.com/studio/releases/platform-tools)
+> (`platform-tools-latest-windows.zip`, около 8 МБ). Приложение тоже умеет скачать его само:
+> при первом подключении предлагает загрузить официальный архив и распаковывает в свою папку
+> данных, а кнопка **Настройки → Соединение → «Скачать Platform-Tools…»** делает то же по запросу.
+
 **Linux Mint (на базе Ubuntu):**
 
 ```bash
@@ -46,8 +53,16 @@ sudo pacman -S --needed dotnet-sdk dotnet-runtime android-tools
 # дальше те же ./build.sh и ./run.sh
 ```
 
-**Windows:** установите `.NET 8 SDK` и platform-tools (`adb.exe`); приложение также само находит
-`C:\platform-tools\adb.exe`.
+**Windows:** установите platform-tools (`adb.exe`) — в установщик приложения они не входят.
+Скачайте `platform-tools-latest-windows.zip` со страницы
+<https://developer.android.com/studio/releases/platform-tools>, распакуйте и нажмите
+**Настройки → Соединение → «Обзор…»**, указав путь к `adb.exe` (либо положите папку
+`platform-tools` рядом с `ADBPhoneExplorer.exe`). Можно и не скачивать вручную: при первом
+подключении приложение само предложит загрузить официальный архив, а кнопка
+«Скачать Platform-Tools…» в настройках делает то же по запросу.
+Автоматический поиск проверяет `PATH`, `%ANDROID_HOME%`/`%ANDROID_SDK_ROOT%`, папку рядом со
+своим исполняемым файлом, `%LOCALAPPDATA%\Android\Sdk\platform-tools` (путь Android Studio по
+умолчанию), `%USERPROFILE%\platform-tools` и `C:\platform-tools`.
 
 ---
 
@@ -87,8 +102,10 @@ Windows: запустите `ADBPhoneExplorer-1.0.2-win-x64-setup.exe` (уста
 «Пуск» и на рабочем столе, деинсталлятор) либо распакуйте портативный
 `ADBPhoneExplorer-1.0.2-win-x64.zip`.
 macOS: распакуйте `ADBPhoneExplorer-1.0.2-osx-*.zip` и перетащите бандл `.app` в `/Applications`.
-Все сборки самодостаточны (рантайм .NET внутри). Установщик для Windows собирается на Linux через
-NSIS (`makensis`); для `.msi` нужен WiX на машине с Windows — на Linux он не работает.
+Все сборки самодостаточны (рантайм .NET внутри), но **`adb.exe` не входит ни в одну из них** — на
+Windows скачайте Android SDK Platform-Tools (см. [Требования](#требования)), на Linux поставьте
+пакет `adb`. Установщик для Windows собирается на Linux через NSIS (`makensis`); для `.msi` нужен
+WiX на машине с Windows — на Linux он не работает.
 Пакеты собираются командой `./package.sh`; версия берётся из `Directory.Build.props`.
 
 ### Подключение реального телефона

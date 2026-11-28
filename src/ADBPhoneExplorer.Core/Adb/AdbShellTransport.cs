@@ -84,7 +84,15 @@ public sealed class AdbShellTransport : IDeviceTransport
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 1. Start the ADB server (or reuse one that is already running).
+        // 1. The executable must exist: otherwise show the user what to install (Windows users
+        //    usually have the Android SDK in %LOCALAPPDATA%\Android\Sdk, not in PATH).
+        if (!File.Exists(_adbPath))
+        {
+            throw new DeviceConnectionException(
+                Loc.T("adb не найден: {0}. Установите Android SDK Platform-Tools (файл {1}) и укажите путь к нему в Настройках → Соединение, либо добавьте папку platform-tools в переменную PATH.", _adbPath, AdbLocator.ExecutableName));
+        }
+
+        // 2. Start the ADB server (or reuse one that is already running).
         try
         {
             await _server.StartServerAsync(_adbPath, false, cancellationToken).ConfigureAwait(false);
@@ -376,50 +384,11 @@ public sealed class AdbShellTransport : IDeviceTransport
     }
 
     /// <summary>
-    /// Finds the adb executable: setting → PATH → common Linux/Windows locations.
+    /// Finds the adb executable: setting → PATH → Android SDK variables → application folder →
+    /// the usual installation folders (see <see cref="AdbLocator"/>).
     /// </summary>
-    public static string ResolveAdbPath(string? configured)
-    {
-        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
-        {
-            return configured;
-        }
-
-        var executable = OperatingSystem.IsWindows() ? "adb.exe" : "adb";
-        var pathVariable = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-        foreach (var directory in pathVariable.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var candidate = Path.Combine(directory.Trim(), executable);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var candidates = new[]
-        {
-            "/usr/bin/adb",
-            "/usr/local/bin/adb",
-            "/usr/lib/android-sdk/platform-tools/adb",
-            "/opt/android-sdk/platform-tools/adb",
-            Path.Combine(home, "Android", "Sdk", "platform-tools", executable),
-            Path.Combine(home, "Android", "platform-tools", executable),
-            Path.Combine(home, "Library", "Android", "sdk", "platform-tools", executable),
-            @"C:\platform-tools\adb.exe",
-            @"C:\Android\platform-tools\adb.exe"
-        };
-
-        foreach (var candidate in candidates)
-        {
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        return executable;
-    }
+    public static string ResolveAdbPath(string? configured) =>
+        AdbLocator.Resolve(configured) ?? AdbLocator.ExecutableName;
 
     /// <summary>Checks that adb is available and its version can be read.</summary>
     public static async Task<string?> ProbeAdbVersionAsync(string adbPath, CancellationToken cancellationToken = default)

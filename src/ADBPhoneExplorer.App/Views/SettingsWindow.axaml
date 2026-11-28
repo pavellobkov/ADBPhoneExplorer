@@ -67,9 +67,11 @@
             <TextBlock Text="{loc:Tr 'Параметры ADB'}" Classes="section" />
             <Border Classes="card">
               <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="150,*" ColumnSpacing="10">
+                <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="10">
                   <TextBlock Text="{loc:Tr 'Путь к adb'}" VerticalAlignment="Center" />
                   <TextBox Grid.Column="1" Text="{Binding AdbPath}" Watermark="{loc:Tr 'автоматически (из PATH)'}" />
+                  <Button Grid.Column="2" Content="{loc:Tr 'Обзор…'}" Command="{Binding BrowseAdbCommand}"
+                          ToolTip.Tip="{loc:Tr 'Выбрать файл adb.exe (Android SDK Platform-Tools)'}" />
                 </Grid>
                 <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="10">
                   <TextBlock Text="{loc:Tr 'Серийный номер'}" VerticalAlignment="Center" />
@@ -95,6 +97,8 @@
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button Content="{loc:Tr 'Проверить ADB'}" Command="{Binding CheckAdbCommand}" />
+                  <Button Content="{loc:Tr 'Скачать Platform-Tools…'}" Command="{Binding DownloadPlatformToolsCommand}"
+                          ToolTip.Tip="{loc:Tr 'Открыть страницу загрузки Android SDK Platform-Tools (нужен файл adb)'}" />
                 </StackPanel>
               </StackPanel>
             </Border>

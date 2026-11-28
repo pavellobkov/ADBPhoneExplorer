@@ -54,6 +54,9 @@ public interface IWindowService
     /// "New event" window. Returns <c>true</c> if the event was added to the phone.
     /// </summary>
     Task<bool> ShowAddEventAsync(DateTime date);
+
+    /// <summary>Opens a link in the default browser (for example, the platform-tools download).</summary>
+    Task OpenUrlAsync(string url);
 }
 
 /// <summary>Stub implementation (used in the screenshot tool and in tests).</summary>
@@ -82,4 +85,6 @@ public sealed class NullWindowService : IWindowService
     public Task ShowFileBrowserAsync() => Task.CompletedTask;
 
     public Task<bool> ShowAddEventAsync(DateTime date) => Task.FromResult(false);
+
+    public Task OpenUrlAsync(string url) => Task.CompletedTask;
 }

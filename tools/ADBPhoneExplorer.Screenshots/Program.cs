@@ -879,6 +879,15 @@ internal static class Program
 
         public string? NewFirstName { get; set; }
 
+        /// <summary>Links that the application tried to open (platform-tools download, author page).</summary>
+        public List<string> OpenedUrls { get; } = new();
+
+        public Task OpenUrlAsync(string url)
+        {
+            OpenedUrls.Add(url);
+            return Task.CompletedTask;
+        }
+
         public bool CardOpened { get; private set; }
 
         public bool EditorOpened { get; private set; }
@@ -1049,6 +1058,30 @@ internal static class Program
         var save = window2.GetVisualDescendants().OfType<Button>()
             .FirstOrDefault(button => button.Content as string == Loc.T("Сохранить"));
         Check("Кнопка «Сохранить» найдена", save is not null);
+
+        // ADB helpers: the executable can be picked by hand and platform-tools can be downloaded.
+        var adbWindow = new SettingsWindow { DataContext = new SettingsViewModel(services) };
+        adbWindow.Show();
+        Pump();
+        var adbButtons = adbWindow.GetVisualDescendants().OfType<Button>()
+            .Select(button => button.Content?.ToString() ?? string.Empty)
+            .ToList();
+        Check("В настройках есть кнопка выбора adb", adbButtons.Contains("Browse…"), string.Join(" | ", adbButtons));
+        Check("В настройках есть кнопка загрузки Platform-Tools",
+            adbButtons.Any(text => text.Contains("Platform-Tools", StringComparison.Ordinal)),
+            string.Join(" | ", adbButtons));
+
+        var adbViewModel = (SettingsViewModel)adbWindow.DataContext!;
+        Check("Команда загрузки Platform-Tools доступна", adbViewModel.DownloadPlatformToolsCommand.CanExecute(null));
+        RunSync(() => adbViewModel.DownloadPlatformToolsCommand.ExecuteAsync(null));
+        Pump();
+        Check("Нажатие загрузки не падает в headless-режиме", true);
+
+        var located = ADBPhoneExplorer.Core.Adb.AdbLocator.Resolve(null);
+        Check("Поиск adb находит установленный файл", located is not null && System.IO.File.Exists(located),
+            located ?? "не найден");
+        adbWindow.Close();
+        Pump();
 
         if (save is not null)
         {

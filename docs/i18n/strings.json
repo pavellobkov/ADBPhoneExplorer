@@ -698,5 +698,22 @@
  "Сбросить": "Hang up",
  "Пакет: adb-phone-explorer": "Package: adb-phone-explorer",
  "Входящие вызовы": "Incoming calls",
- "Исходящие вызовы": "Outgoing calls"
+ "Исходящие вызовы": "Outgoing calls",
+ "adb не найден: {0}. Установите Android SDK Platform-Tools (файл {1}) и укажите путь к нему в Настройках → Соединение, либо добавьте папку platform-tools в переменную PATH.": "adb was not found: {0}. Install Android SDK Platform-Tools (the file {1}) and point to it in Settings → Connection, or add the platform-tools folder to PATH.",
+ "Выберите файл adb": "Choose the adb executable",
+ "Путь к adb выбран: {0}": "adb path selected: {0}",
+ "ADB не найден ({0}). Установите Android SDK Platform-Tools и укажите путь к adb вручную или добавьте его папку в PATH. Проверялись, например: {1}": "ADB not found ({0}). Install Android SDK Platform-Tools and set the adb path manually, or add its folder to PATH. Checked, for example: {1}",
+ "Обзор…": "Browse…",
+ "Выбрать файл adb.exe (Android SDK Platform-Tools)": "Choose the adb.exe file (Android SDK Platform-Tools)",
+ "Скачать Platform-Tools…": "Download Platform-Tools…",
+ "Открыть страницу загрузки Android SDK Platform-Tools (нужен файл adb)": "Open the Android SDK Platform-Tools download page (the adb executable is required)",
+ "ADB (файл {0}) не найден. Скачать Android SDK Platform-Tools автоматически? Архив около {1} МБ, он загружается с официального сайта Google и распаковывается в папку приложения.": "ADB (the file {0}) was not found. Download Android SDK Platform-Tools automatically? The archive is about {1} MB, it is fetched from the official Google site and unpacked into the application folder.",
+ "adb не найден": "adb not found",
+ "Загрузка platform-tools…": "Downloading platform-tools…",
+ "Загрузка platform-tools: {0} %": "Downloading platform-tools: {0} %",
+ "Не удалось скачать platform-tools": "Could not download platform-tools",
+ "Не удалось скачать архив. Проверьте подключение к интернету или укажите путь к adb вручную в Настройках → Соединение.": "Could not download the archive. Check the internet connection or set the adb path manually in Settings → Connection.",
+ "platform-tools установлены: {0}": "platform-tools installed: {0}",
+ "Не удалось скачать platform-tools — открываю страницу загрузки.": "Could not download platform-tools — opening the download page.",
+ "platform-tools": "platform-tools"
 }

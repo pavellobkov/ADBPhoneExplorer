@@ -411,6 +411,64 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _services.Skins.Apply(SelectedSkin.Id, value.Value);
     }
 
+    /// <summary>Lets the user point at adb.exe (or the adb binary on Linux/macOS) manually.</summary>
+    [RelayCommand]
+    private async Task BrowseAdbAsync()
+    {
+        var initial = AdbPath;
+        if (string.IsNullOrWhiteSpace(initial))
+        {
+            var detected = AdbShellTransport.ResolveAdbPath(null);
+            initial = File.Exists(detected) ? Path.GetDirectoryName(detected) ?? string.Empty : string.Empty;
+        }
+
+        var picked = await _services.Dialogs
+            .PickOpenFileAsync(Loc.T("Выберите файл adb"), "adb", new[] { "exe", "bin", "*" })
+            .ConfigureAwait(true);
+
+        if (string.IsNullOrWhiteSpace(picked))
+        {
+            return;
+        }
+
+        AdbPath = picked;
+        AdbVersionText = Loc.T("Путь к adb выбран: {0}", picked);
+    }
+
+    /// <summary>
+    /// Downloads Android SDK Platform-Tools through the application and points the settings at
+    /// the unpacked adb. When the download fails, the official page is opened instead.
+    /// </summary>
+    [RelayCommand]
+    private async Task DownloadPlatformToolsAsync()
+    {
+        IsBusy = true;
+        AdbVersionText = Loc.T("Загрузка platform-tools…");
+
+        try
+        {
+            var progress = new Progress<double>(percent =>
+                AdbVersionText = Loc.T("Загрузка platform-tools: {0} %", percent.ToString("0")));
+
+            var adb = await PlatformToolsInstaller.EnsureAsync(progress: progress).ConfigureAwait(true);
+            if (string.IsNullOrWhiteSpace(adb))
+            {
+                AdbVersionText = Loc.T("Не удалось скачать platform-tools — открываю страницу загрузки.");
+                await _services.Shell
+                    .OpenUrlAsync("https://developer.android.com/studio/releases/platform-tools")
+                    .ConfigureAwait(true);
+                return;
+            }
+
+            AdbPath = adb;
+            AdbVersionText = Loc.T("platform-tools установлены: {0}", adb);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     [RelayCommand]
     private async Task CheckAdbAsync()
     {
@@ -420,8 +478,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
         {
             var path = AdbShellTransport.ResolveAdbPath(AdbPath);
             var version = await AdbShellTransport.ProbeAdbVersionAsync(path).ConfigureAwait(true);
+            var searched = string.Join(", ", AdbLocator.Candidates(AdbPath).Take(4));
             AdbVersionText = version is null
-                ? Loc.T("ADB не найден по пути «{0}». Установите пакет adb или укажите путь вручную.", path)
+                ? Loc.T("ADB не найден ({0}). Установите Android SDK Platform-Tools и укажите путь к adb вручную или добавьте его папку в PATH. Проверялись, например: {1}", path, searched)
                 : version + Environment.NewLine + Loc.T("Путь: {0}", path);
 
             var found = (await AdbShellTransport.ListDevicesAsync(path).ConfigureAwait(true)).Count;

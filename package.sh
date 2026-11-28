@@ -269,9 +269,21 @@ ADB Phone Explorer — portable Windows build
 
 Run "ADBPhoneExplorer.exe" (or "ADB Phone Explorer.cmd").
 
-The archive is self-contained: the .NET runtime is included, nothing has to be installed.
-The application talks to the phone through the ADB server. Install the Android platform tools
-(adb.exe) or point the path to adb.exe in Settings → Connection.
+The archive is self-contained: the .NET runtime is included, nothing else has to be installed.
+
+IMPORTANT: adb.exe is NOT included.
+-----------------------------------
+The application talks to the phone through the ADB server, so Android SDK Platform-Tools are
+required. If adb.exe is not installed yet, download "platform-tools-latest-windows.zip" from
+https://developer.android.com/studio/releases/platform-tools (about 8 MB), unpack it, and then
+either press Settings -> Connection -> "Browse..." and select adb.exe, or put the platform-tools
+folder next to ADBPhoneExplorer.exe. The application can also download them itself: on the first
+connection it offers to fetch the official archive, and Settings -> Connection ->
+"Download Platform-Tools..." does the same on demand.
+
+Automatic search order: PATH, %ANDROID_HOME% / %ANDROID_SDK_ROOT%, the application folder,
+%LOCALAPPDATA%\Android\Sdk\platform-tools (Android Studio default),
+%USERPROFILE%\platform-tools, C:\platform-tools.
 EOF
     if command -v zip >/dev/null 2>&1; then
         (cd "$BUILD/winstage" && zip -q -r -9 "$DIST/ADBPhoneExplorer-$VERSION-win-x64.zip" "ADBPhoneExplorer-$VERSION-win-x64")

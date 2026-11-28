@@ -18,6 +18,26 @@ public sealed class WindowService : IWindowService
 
     private Window? Owner => _services.MainWindow;
 
+    /// <summary>Opens a link in the default browser.</summary>
+    public async Task OpenUrlAsync(string url)
+    {
+        var topLevel = Owner is null ? null : TopLevel.GetTopLevel(Owner);
+        var launcher = topLevel?.Launcher;
+        if (launcher is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return;
+        }
+
+        try
+        {
+            await launcher.LaunchUriAsync(uri).ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            // No browser available — the link is still visible in the settings text.
+        }
+    }
+
     public async Task<bool> ShowContactEditorAsync(Contact contact, bool isNew)
     {
         var session = _services.Session;

@@ -698,5 +698,22 @@
  "Сбросить": "Auflegen",
  "Пакет: adb-phone-explorer": "Paket: adb-phone-explorer",
  "Входящие вызовы": "Eingehende Anrufe",
- "Исходящие вызовы": "Ausgehende Anrufe"
+ "Исходящие вызовы": "Ausgehende Anrufe",
+ "adb не найден: {0}. Установите Android SDK Platform-Tools (файл {1}) и укажите путь к нему в Настройках → Соединение, либо добавьте папку platform-tools в переменную PATH.": "adb wurde nicht gefunden: {0}. Installieren Sie Android SDK Platform-Tools (Datei {1}) und geben Sie den Pfad in Einstellungen → Verbindung an, oder fügen Sie den Ordner platform-tools zu PATH hinzu.",
+ "Выберите файл adb": "adb-Datei auswählen",
+ "Путь к adb выбран: {0}": "adb-Pfad ausgewählt: {0}",
+ "ADB не найден ({0}). Установите Android SDK Platform-Tools и укажите путь к adb вручную или добавьте его папку в PATH. Проверялись, например: {1}": "ADB nicht gefunden ({0}). Installieren Sie Android SDK Platform-Tools und geben Sie den adb-Pfad manuell an oder fügen Sie den Ordner zu PATH hinzu. Geprüft wurden zum Beispiel: {1}",
+ "Обзор…": "Durchsuchen…",
+ "Выбрать файл adb.exe (Android SDK Platform-Tools)": "adb.exe auswählen (Android SDK Platform-Tools)",
+ "Скачать Platform-Tools…": "Platform-Tools herunterladen…",
+ "Открыть страницу загрузки Android SDK Platform-Tools (нужен файл adb)": "Downloadseite der Android SDK Platform-Tools öffnen (die Datei adb wird benötigt)",
+ "ADB (файл {0}) не найден. Скачать Android SDK Platform-Tools автоматически? Архив около {1} МБ, он загружается с официального сайта Google и распаковывается в папку приложения.": "ADB (Datei {0}) wurde nicht gefunden. Android SDK Platform-Tools automatisch herunterladen? Das Archiv ist etwa {1} MB groß, wird von der offiziellen Google-Seite geladen und in den Programmordner entpackt.",
+ "adb не найден": "adb nicht gefunden",
+ "Загрузка platform-tools…": "Platform-Tools werden geladen…",
+ "Загрузка platform-tools: {0} %": "Platform-Tools werden geladen: {0} %",
+ "Не удалось скачать platform-tools": "Platform-Tools konnten nicht geladen werden",
+ "Не удалось скачать архив. Проверьте подключение к интернету или укажите путь к adb вручную в Настройках → Соединение.": "Das Archiv konnte nicht geladen werden. Prüfen Sie die Internetverbindung oder geben Sie den adb-Pfad in Einstellungen → Verbindung an.",
+ "platform-tools установлены: {0}": "Platform-Tools installiert: {0}",
+ "Не удалось скачать platform-tools — открываю страницу загрузки.": "Platform-Tools konnten nicht geladen werden — die Downloadseite wird geöffnet.",
+ "platform-tools": "Platform-Tools"
 }

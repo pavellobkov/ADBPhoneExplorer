@@ -118,3 +118,221 @@ public class AdbTransportTests
             transport.ExecuteAsync("echo hi", new CancellationTokenSource(TimeSpan.FromSeconds(20)).Token));
     }
 }
+
+/// <summary>
+/// Tests of the adb search: the executable lives in different places on every platform
+/// (on Windows the Android SDK is usually in %LOCALAPPDATA%\Android\Sdk, not in PATH).
+/// </summary>
+public class AdbLocatorTests
+{
+    [Fact]
+    public void Candidates_Start_With_The_Configured_Path()
+    {
+        var configured = OperatingSystem.IsWindows() ? @"C:\tools\platform-tools\adb.exe" : "/tmp/platform-tools/adb";
+        var candidates = AdbLocator.Candidates(configured);
+
+        Assert.NotEmpty(candidates);
+        Assert.Equal(configured, candidates[0]);
+    }
+
+    [Fact]
+    public void Candidates_Contain_The_Platform_Executable_Name()
+    {
+        var candidates = AdbLocator.Candidates(null);
+        var executable = AdbLocator.ExecutableName;
+
+        Assert.Equal(OperatingSystem.IsWindows() ? "adb.exe" : "adb", executable);
+        Assert.Contains(candidates, candidate => candidate.EndsWith(executable, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Candidates_Contain_The_Usual_Location_Of_The_Platform()
+    {
+        var candidates = AdbLocator.Candidates(null);
+
+        if (OperatingSystem.IsWindows())
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            Assert.Contains(
+                candidates,
+                candidate => candidate.StartsWith(Path.Combine(localAppData, "Android"), StringComparison.OrdinalIgnoreCase));
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.Contains("/opt/homebrew/bin/adb", candidates);
+            Assert.Contains("/usr/local/bin/adb", candidates);
+            return;
+        }
+
+        Assert.Contains("/usr/bin/adb", candidates);
+        Assert.Contains("/snap/bin/adb", candidates);
+    }
+
+    [Fact]
+    public void Resolve_Returns_An_Existing_File_Or_Null()
+    {
+        var resolved = AdbLocator.Resolve(null);
+
+        if (resolved is null)
+        {
+            return; // adb is not installed on this machine — nothing to check
+        }
+
+        Assert.True(File.Exists(resolved), resolved);
+        Assert.Contains(AdbLocator.ExecutableName, Path.GetFileName(resolved), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Resolve_Ignores_A_Path_From_The_Settings_That_Does_Not_Exist()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), "no-such-adb-folder", "adb");
+        var resolved = AdbLocator.Resolve(missing);
+
+        Assert.NotEqual(missing, resolved);
+    }
+
+    [Fact]
+    public void ResolveAdbPath_Always_Returns_Something()
+    {
+        // The transport falls back to the bare executable name, so the command shows a clear error.
+        var path = AdbShellTransport.ResolveAdbPath("/definitely/not/here/adb");
+
+        Assert.False(string.IsNullOrWhiteSpace(path));
+        Assert.EndsWith(AdbLocator.ExecutableName, path, StringComparison.OrdinalIgnoreCase);
+    }
+}
+
+/// <summary>
+/// Tests of the platform-tools download: the archive is never shipped with the application,
+/// so the unpacking and the URL selection have to work (no network is used here).
+/// </summary>
+public class PlatformToolsInstallerTests
+{
+    [Fact]
+    public void DownloadUrl_Matches_The_Platform()
+    {
+        var url = PlatformToolsInstaller.DownloadUrl;
+
+        Assert.StartsWith("https://dl.google.com/android/repository/platform-tools-latest-", url);
+        var expected = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "darwin" : "linux";
+        Assert.Contains(expected, url);
+        Assert.EndsWith(".zip", url);
+    }
+
+    [Fact]
+    public void InstallDirectory_Is_Inside_The_User_Profile()
+    {
+        var directory = PlatformToolsInstaller.InstallDirectory;
+
+        Assert.Contains("ADBPhoneExplorer", directory);
+        Assert.EndsWith("platform-tools", directory);
+    }
+
+    [Fact]
+    public void Extract_Unpacks_The_Archive_And_Returns_The_Executable()
+    {
+        var work = Path.Combine(Path.GetTempPath(), "adbpe-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+
+        try
+        {
+            // The real archive contains a single "platform-tools" folder.
+            var source = Path.Combine(work, "platform-tools");
+            Directory.CreateDirectory(source);
+            var executable = Path.Combine(source, AdbLocator.ExecutableName);
+            File.WriteAllText(executable, "test");
+            File.WriteAllText(Path.Combine(source, "AdbWinApi.dll"), "test");
+
+            var archive = Path.Combine(work, "platform-tools.zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(
+                Path.Combine(work, "platform-tools"), archive,
+                System.IO.Compression.CompressionLevel.NoCompression, includeBaseDirectory: false);
+
+            var target = Path.Combine(work, "installed");
+            var result = PlatformToolsInstaller.Extract(archive, target);
+
+            Assert.NotNull(result);
+            Assert.True(File.Exists(result));
+            Assert.Equal(Path.Combine(target, AdbLocator.ExecutableName), result);
+            Assert.True(File.Exists(Path.Combine(target, "AdbWinApi.dll")));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Extract_Accepts_An_Archive_Of_Another_Platform()
+    {
+        var work = Path.Combine(Path.GetTempPath(), "adbpe-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+
+        try
+        {
+            // A Windows archive unpacked on Linux (and vice versa) must be handled too.
+            var source = Path.Combine(work, "platform-tools");
+            Directory.CreateDirectory(source);
+            var name = AdbLocator.ExecutableName == "adb" ? "adb.exe" : "adb";
+            File.WriteAllText(Path.Combine(source, name), "test");
+
+            var archive = Path.Combine(work, "platform-tools.zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(
+                source, archive, System.IO.Compression.CompressionLevel.NoCompression,
+                includeBaseDirectory: true);
+
+            var result = PlatformToolsInstaller.Extract(archive, Path.Combine(work, "installed"));
+
+            Assert.NotNull(result);
+            Assert.Equal(name, Path.GetFileName(result));
+            Assert.True(File.Exists(result));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Extract_Returns_Null_For_A_Broken_Archive()
+    {
+        var work = Path.Combine(Path.GetTempPath(), "adbpe-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+
+        try
+        {
+            var archive = Path.Combine(work, "broken.zip");
+            File.WriteAllText(archive, "this is not a zip");
+
+            Assert.Null(PlatformToolsInstaller.Extract(archive, Path.Combine(work, "installed")));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task EnsureAsync_Returns_The_Existing_Executable_Without_Downloading()
+    {
+        var existing = AdbLocator.Resolve(null);
+        if (existing is null)
+        {
+            return; // adb is not installed here — the download branch needs the network
+        }
+
+        // A client that fails on any request: EnsureAsync must not touch it.
+        using var client = new HttpClient(new ThrowingHandler());
+
+        Assert.Equal(existing, await PlatformToolsInstaller.EnsureAsync(client));
+    }
+
+    private sealed class ThrowingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("network must not be used when adb is present");
+    }
+}

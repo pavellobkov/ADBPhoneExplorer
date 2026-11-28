@@ -14,6 +14,9 @@ echo "== restore =="
 echo "== build (Release) =="
 "$DOTNET" build ADBPhoneExplorer.sln -c Release --no-restore -v q
 
+echo "== version consistency =="
+python3 tools/check_versions.py
+
 echo "== tests =="
 "$DOTNET" test tests/ADBPhoneExplorer.Core.Tests -c Release --no-build -v q
 
