@@ -10,7 +10,7 @@
          runtimes (.NET 9/10/…) when no 8th is installed. This ends up in
          ADBPhoneExplorer.runtimeconfig.json and needs no extra packages. -->
     <RollForward>LatestMajor</RollForward>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <AvaloniaVersion>11.3.13</AvaloniaVersion>
     <AdvancedSharpAdbClientVersion>3.7.17</AdvancedSharpAdbClientVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

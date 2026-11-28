@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -1001,9 +1002,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
             cancellationToken.ThrowIfCancellationRequested();
             UpdateCounts();
-            StatusText = Loc.T("Загружено: {0}", CurrentCountText);
+
+            // How long the read took — the user sees it right after the counters.
+            var elapsedMs = Environment.TickCount64 - refreshStarted;
+            StatusText = Loc.T("Загружено: {0} · за {1} с", CurrentCountText, FormatElapsed(elapsedMs));
+
             DiagnosticsLog.Mark("чтение данных: конец",
-                $"{Environment.TickCount64 - refreshStarted} мс, на экране: {Contacts.Count} из {_allContacts.Count}");
+                $"{elapsedMs} мс, на экране: {Contacts.Count} из {_allContacts.Count}");
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -1011,6 +1016,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await _services.Dialogs.ShowErrorAsync(Loc.T("Ошибка чтения данных"), ex.Message).ConfigureAwait(true);
         }
     }
+
+    /// <summary>Readable duration: one decimal below ten seconds, whole seconds above.</summary>
+    public static string FormatElapsed(long milliseconds) =>
+        milliseconds < 10_000
+            ? (milliseconds / 1000.0).ToString("0.0", CultureInfo.CurrentCulture)
+            : Math.Round(milliseconds / 1000.0).ToString("0", CultureInfo.CurrentCulture);
 
     /// <summary>Stops the current read or synchronization.</summary>
     [RelayCommand(CanExecute = nameof(CanStopOperation))]

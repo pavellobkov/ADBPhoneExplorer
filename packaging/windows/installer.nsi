@@ -39,6 +39,11 @@ Unicode true
   !define ICON_FILE "..\icons\adb-phone-explorer.ico"
 !endif
 
+; Bitness of the build: 64-bit builds go to "Program Files", 32-bit ones to "Program Files (x86)".
+!ifndef BITS
+  !define BITS 64
+!endif
+
 !define APP_NAME "ADB Phone Explorer"
 !define APP_EXE "ADBPhoneExplorer.exe"
 !define APP_PUBLISHER "Pavel Lobkov"
@@ -50,11 +55,16 @@ Unicode true
 
 Name "${APP_NAME} ${VERSION}"
 OutFile "${OUT_FILE}"
-InstallDir "$PROGRAMFILES64\ADB Phone Explorer"
+
+!if "${BITS}" == "32"
+  InstallDir "$PROGRAMFILES32\ADB Phone Explorer"
+!else
+  InstallDir "$PROGRAMFILES64\ADB Phone Explorer"
+!endif
 InstallDirRegKey HKLM "${APP_STATE_KEY}" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
-BrandingText "${APP_NAME} ${VERSION}"
+BrandingText "${APP_NAME} ${VERSION} (${BITS}-bit)"
 ShowInstDetails show
 ShowUninstDetails show
 
@@ -123,6 +133,12 @@ FunctionEnd
 Section "Application" SecApp
     SectionIn RO
 
+    !if "${BITS}" == "32"
+        SetRegView 32
+    !else
+        SetRegView 64
+    !endif
+
     ; The folder of the previous installation (the user may have changed it earlier).
     ReadRegStr $1 HKLM "${APP_STATE_KEY}" "InstallDir"
     ${If} $1 != ""
@@ -172,6 +188,12 @@ Section "Application" SecApp
 SectionEnd
 
 Section "Uninstall"
+    !if "${BITS}" == "32"
+        SetRegView 32
+    !else
+        SetRegView 64
+    !endif
+
     !insertmacro EnsureAppNotRunning
 
     Delete "$DESKTOP\${APP_NAME}.lnk"

@@ -17,6 +17,9 @@ public partial class MainWindow : Window
 {
     private TrayIconService? _trayIcon;
 
+    /// <summary>The user already confirmed closing the window (the dialog runs once).</summary>
+    private bool _closeConfirmed;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -30,6 +33,31 @@ public partial class MainWindow : Window
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    private async Task ConfirmCloseAsync()
+    {
+        try
+        {
+            var dialogs = App.Services.Dialogs;
+            var confirmed = await dialogs.ConfirmAsync(
+                Loc.T("Закрыть приложение?"),
+                Loc.T("Закрыть ADB Phone Explorer или вернуться в программу? Уведомления о звонках и сообщениях перестанут приходить."),
+                Loc.T("Закрыть"),
+                Loc.T("Отмена")).ConfigureAwait(true);
+
+            if (!confirmed)
+            {
+                return;
+            }
+
+            _closeConfirmed = true;
+            Close();
+        }
+        catch (Exception)
+        {
+            // If the dialog cannot be shown, the window stays open — that is the safe choice.
+        }
+    }
 
     private void OnOpened(object? sender, EventArgs e)
     {
@@ -284,6 +312,10 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Closing the window asks for confirmation (a click on the cross may be a mistake).
+    /// "Exit" in the menu and in the tray bypass the question: they end the process directly.
+    /// </summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         var services = App.Services;
@@ -304,6 +336,14 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+
+        if (e.Cancel || _closeConfirmed)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        _ = ConfirmCloseAsync();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

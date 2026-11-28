@@ -12,19 +12,21 @@
 
   <DockPanel Margin="18">
 
-    <!-- Buttons -->
-    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
-      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="link" Content="{loc:Tr 'Копировать ФИО'}" Command="{Binding CopyNameCommand}"
-                IsVisible="{Binding !IsEditing}"
-                ToolTip.Tip="{loc:Tr 'Скопировать имя контакта в буфер обмена'}" />
-        <Button Classes="link" Content="{loc:Tr 'Копировать данные'}" Command="{Binding CopyAllDataCommand}"
-                IsVisible="{Binding !IsEditing}"
-                ToolTip.Tip="{loc:Tr 'Скопировать все данные контакта (поля разделены двумя переносами строки)'}" />
-      </StackPanel>
-      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="muted" FontSize="11" TextWrapping="Wrap"
-                 VerticalAlignment="Center" MaxWidth="240" Margin="10,0,10,0" />
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+    <!-- Buttons: the copy links sit in their own row above the main buttons -->
+    <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,14,0,0">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding !IsEditing}">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <Button Classes="link" Content="{loc:Tr 'Копировать ФИО'}" Command="{Binding CopyNameCommand}"
+                  ToolTip.Tip="{loc:Tr 'Скопировать имя контакта в буфер обмена'}" />
+          <Button Classes="link" Content="{loc:Tr 'Копировать данные'}" Command="{Binding CopyAllDataCommand}"
+                  ToolTip.Tip="{loc:Tr 'Скопировать все данные контакта (поля разделены двумя переносами строки)'}" />
+        </StackPanel>
+      </Grid>
+
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <TextBlock Grid.Column="0" Text="{Binding StatusText}" Classes="muted" FontSize="11" TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
         <Button Content="{loc:Tr 'Написать SMS'}" Command="{Binding SendSmsCommand}"
                 IsVisible="{Binding !IsEditing}" IsEnabled="{Binding HasPhones}" />
         <Button Content="{loc:Tr 'Редактировать'}" Classes="primary" Command="{Binding EditCommand}"
@@ -35,8 +37,9 @@
                 IsVisible="{Binding IsEditing}" IsDefault="True" />
         <Button Content="{loc:Tr 'Отмена'}" Command="{Binding CancelEditCommand}" IsVisible="{Binding IsEditing}"
                 IsCancel="True" />
-      </StackPanel>
-    </Grid>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
 
     <ScrollViewer IsVisible="{Binding !IsEditing}">
       <StackPanel Spacing="14">
@@ -174,18 +177,8 @@
           </Border>
         </Grid>
 
-        <StackPanel Spacing="6">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Classes="link" Content="{loc:Tr 'Копировать ФИО'}" Command="{Binding CopyNameCommand}"
-                    ToolTip.Tip="{loc:Tr 'Скопировать имя контакта в буфер обмена'}" />
-            <Button Classes="link" Content="{loc:Tr 'Копировать данные'}" Command="{Binding CopyAllDataCommand}"
-                    ToolTip.Tip="{loc:Tr 'Скопировать все данные контакта (поля разделены двумя переносами строки)'}" />
-            <Button Classes="link" Content="{loc:Tr 'Сохранить фото в файл'}" Command="{Binding SavePhotoCommand}"
-                    IsEnabled="{Binding HasPhoto}" />
-          </StackPanel>
-          <TextBlock Text="{Binding PhotoStatus}" Classes="muted" FontSize="11" TextWrapping="Wrap"
-                     IsVisible="{Binding PhotoStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        </StackPanel>
+        <TextBlock Text="{Binding PhotoStatus}" Classes="muted" FontSize="11" TextWrapping="Wrap"
+                   IsVisible="{Binding PhotoStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
     </ScrollViewer>
 

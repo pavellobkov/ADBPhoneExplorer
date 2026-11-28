@@ -233,37 +233,27 @@ fi
 
 if want win; then
     echo "== windows =="
-    publish win-x64 "$BUILD/win-x64"
 
-    # A real installer (NSIS) is built when makensis is available; the portable ZIP is always made.
-    if NSIS_INFO="$(./scripts/pick-nsis.sh 2>/dev/null)"; then
-        MAKENSIS="${NSIS_INFO%%$'\t'*}"
-        NSIS_DIR="${NSIS_INFO#*$'\t'}"
-        echo "   nsis: $MAKENSIS"
-        (
-            cd "$ROOT/packaging/windows"
-            NSISDIR="$NSIS_DIR" "$MAKENSIS" -V2 \
-                -DVERSION="$VERSION" \
-                -DSOURCE_DIR="$BUILD/win-x64" \
-                -DOUT_FILE="$DIST/ADBPhoneExplorer-$VERSION-win-x64-setup.exe" \
-                -DICON_FILE="$ICONS/adb-phone-explorer.ico" \
-                installer.nsi
-        ) >"$BUILD/nsis.log" 2>&1 || { echo "!! makensis failed, see build/nsis.log" >&2; tail -5 "$BUILD/nsis.log"; }
-        if [ -f "$DIST/ADBPhoneExplorer-$VERSION-win-x64-setup.exe" ]; then
-            echo "   -> dist/ADBPhoneExplorer-$VERSION-win-x64-setup.exe"
+    # Both architectures: the 64-bit build next to the 32-bit one.
+    for win_arch in x64 x86; do
+        if [ "$win_arch" = "x64" ]; then
+            win_bits=64
+        else
+            win_bits=32
         fi
-    else
-        echo "   makensis not found — the Windows installer (.exe) is skipped, portable ZIP only"
-    fi
-    STAGE="$BUILD/winstage/ADBPhoneExplorer-$VERSION-win-x64"
-    rm -rf "$BUILD/winstage"
-    mkdir -p "$STAGE"
-    cp -a "$BUILD/win-x64/." "$STAGE/"
-    cat > "$STAGE/ADB Phone Explorer.cmd" <<'EOF'
+
+        echo "   -- win-$win_arch"
+        publish "win-$win_arch" "$BUILD/win-$win_arch"
+
+        STAGE="$BUILD/winstage-$win_arch/ADBPhoneExplorer-$VERSION-win-$win_arch"
+        rm -rf "$BUILD/winstage-$win_arch"
+        mkdir -p "$STAGE"
+        cp -a "$BUILD/win-$win_arch/." "$STAGE/"
+        cat > "$STAGE/ADB Phone Explorer.cmd" <<'EOF'
 @echo off
 start "" "%~dp0ADBPhoneExplorer.exe" %*
 EOF
-    cat > "$STAGE/README.txt" <<'EOF'
+        cat > "$STAGE/README.txt" <<'EOF'
 ADB Phone Explorer — portable Windows build
 ===========================================
 
@@ -285,13 +275,37 @@ Automatic search order: PATH, %ANDROID_HOME% / %ANDROID_SDK_ROOT%, the applicati
 %LOCALAPPDATA%\Android\Sdk\platform-tools (Android Studio default),
 %USERPROFILE%\platform-tools, C:\platform-tools.
 EOF
-    if command -v zip >/dev/null 2>&1; then
-        (cd "$BUILD/winstage" && zip -q -r -9 "$DIST/ADBPhoneExplorer-$VERSION-win-x64.zip" "ADBPhoneExplorer-$VERSION-win-x64")
-        echo "   -> dist/ADBPhoneExplorer-$VERSION-win-x64.zip"
-    else
-        tar -czf "$DIST/ADBPhoneExplorer-$VERSION-win-x64.tar.gz" -C "$BUILD/winstage" "ADBPhoneExplorer-$VERSION-win-x64"
-        echo "   -> dist/ADBPhoneExplorer-$VERSION-win-x64.tar.gz (zip is not installed)"
-    fi
+        if command -v zip >/dev/null 2>&1; then
+            (cd "$BUILD/winstage-$win_arch" && zip -q -r -9 "$DIST/ADBPhoneExplorer-$VERSION-win-$win_arch.zip" "ADBPhoneExplorer-$VERSION-win-$win_arch")
+            echo "   -> dist/ADBPhoneExplorer-$VERSION-win-$win_arch.zip"
+        else
+            tar -czf "$DIST/ADBPhoneExplorer-$VERSION-win-$win_arch.tar.gz" -C "$BUILD/winstage-$win_arch" "ADBPhoneExplorer-$VERSION-win-$win_arch"
+            echo "   -> dist/ADBPhoneExplorer-$VERSION-win-$win_arch.tar.gz (zip is not installed)"
+        fi
+
+        # A real installer (NSIS) is built when makensis is available.
+        if NSIS_INFO="$(./scripts/pick-nsis.sh 2>/dev/null)"; then
+            MAKENSIS="${NSIS_INFO%%$'\t'*}"
+            NSIS_DIR="${NSIS_INFO#*$'\t'}"
+            (
+                cd "$ROOT/packaging/windows"
+                NSISDIR="$NSIS_DIR" "$MAKENSIS" -V2 \
+                    -DVERSION="$VERSION" \
+                    -DBITS="$win_bits" \
+                    -DSOURCE_DIR="$BUILD/win-$win_arch" \
+                    -DOUT_FILE="$DIST/ADBPhoneExplorer-$VERSION-win-$win_arch-setup.exe" \
+                    -DICON_FILE="$ICONS/adb-phone-explorer.ico" \
+                    installer.nsi
+            ) >"$BUILD/nsis-$win_arch.log" 2>&1 \
+                || { echo "!! makensis failed for win-$win_arch, see build/nsis-$win_arch.log" >&2; tail -5 "$BUILD/nsis-$win_arch.log"; }
+
+            if [ -f "$DIST/ADBPhoneExplorer-$VERSION-win-$win_arch-setup.exe" ]; then
+                echo "   -> dist/ADBPhoneExplorer-$VERSION-win-$win_arch-setup.exe"
+            fi
+        else
+            echo "   makensis not found — the Windows installer (.exe) is skipped, portable ZIP only"
+        fi
+    done
 fi
 
 # ---------------------------------------------------------------------------- macOS

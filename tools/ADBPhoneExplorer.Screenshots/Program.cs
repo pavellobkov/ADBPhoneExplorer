@@ -366,6 +366,34 @@ internal static class Program
 
         // ---------- Threading: connection events from a background thread ----------
         await RunCrossThreadStateAsync(services, viewModel, failures);
+
+        // ---------- Closing the main window: confirmation dialog ----------
+        // This runs last: a confirmed close ends the session used by the checks above.
+        void CheckClose(string name, bool condition, string details = "")
+        {
+            if (condition)
+            {
+                Console.WriteLine($"  [ok] {name}");
+            }
+            else
+            {
+                failures.Add($"{name} — {details}");
+                Console.WriteLine($"  [FAIL] {name} — {details}");
+            }
+        }
+
+        var confirmDialog = new CountingDialogService();
+        services.RegisterDialogs(confirmDialog);
+        confirmDialog.Answer = false;
+        mainWindow.Close();
+        Pump();
+        CheckClose("Закрытие окна спрашивает подтверждение", confirmDialog.ConfirmCount == 1,
+            $"{confirmDialog.ConfirmCount}");
+        CheckClose("Отказ от закрытия оставляет окно открытым", mainWindow.IsVisible);
+        confirmDialog.Answer = true;
+        mainWindow.Close();
+        Pump();
+        CheckClose("Подтверждение закрывает окно", !mainWindow.IsVisible, $"видимо: {mainWindow.IsVisible}");
     }
 
 
@@ -480,6 +508,19 @@ internal static class Program
         Check("Поиск сохраняет выделение найденного контакта", viewModel.SelectedContact == matchingContact);
         viewModel.SearchText = string.Empty;
         await Task.Delay(300);
+
+        // 5b. The status bar reports how long the read took ("Loaded: 26 of 26 contacts · in 1.2 s").
+        await viewModel.RefreshCommand.ExecuteAsync(null);
+        Pump();
+        Check("В статусе показано время загрузки",
+            System.Text.RegularExpressions.Regex.IsMatch(viewModel.StatusText, @"\d[.,]?\d*\s*(s|с)\b"),
+            viewModel.StatusText);
+        Check("Длительность форматируется по-человечески",
+            MainWindowViewModel.FormatElapsed(800) is "0,8" or "0.8",
+            MainWindowViewModel.FormatElapsed(800));
+        Check("Длительность больше десяти секунд — целые секунды",
+            MainWindowViewModel.FormatElapsed(12_400) is "12",
+            MainWindowViewModel.FormatElapsed(12_400));
 
         // 6. Switching sections.
         await SelectSectionAsync(viewModel, "messages.all");
@@ -860,6 +901,32 @@ internal static class Program
         Check("В настройках 7 скинов", settingsViewModel.Skins.Count == 7, $"{settingsViewModel.Skins.Count}");
         Check("Настройки читают скин mint", settingsViewModel.SelectedSkin?.Id == "mint",
             settingsViewModel.SelectedSkin?.Id ?? "null");
+    }
+
+    /// <summary>Dialog stub that counts the confirmation requests and answers as asked.</summary>
+    private sealed class CountingDialogService : IDialogService
+    {
+        public Window? Owner { get; set; }
+
+        public int ConfirmCount { get; private set; }
+
+        public bool Answer { get; set; }
+
+        public Task<bool> ConfirmAsync(string title, string message, string okText = "OK", string cancelText = "Отмена")
+        {
+            ConfirmCount++;
+            return Task.FromResult(Answer);
+        }
+
+        public Task ShowMessageAsync(string title, string message) => Task.CompletedTask;
+
+        public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
+
+        public Task<string?> PickSaveFileAsync(string title, string suggestedName, string filterName, string extension) =>
+            Task.FromResult<string?>(null);
+
+        public Task<string?> PickOpenFileAsync(string title, string filterName, string[] extensions) =>
+            Task.FromResult<string?>(null);
     }
 
     /// <summary>

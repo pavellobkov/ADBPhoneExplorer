@@ -715,5 +715,8 @@
  "Не удалось скачать архив. Проверьте подключение к интернету или укажите путь к adb вручную в Настройках → Соединение.": "Das Archiv konnte nicht geladen werden. Prüfen Sie die Internetverbindung oder geben Sie den adb-Pfad in Einstellungen → Verbindung an.",
  "platform-tools установлены: {0}": "Platform-Tools installiert: {0}",
  "Не удалось скачать platform-tools — открываю страницу загрузки.": "Platform-Tools konnten nicht geladen werden — die Downloadseite wird geöffnet.",
- "platform-tools": "Platform-Tools"
+ "platform-tools": "Platform-Tools",
+ "Загружено: {0} · за {1} с": "Geladen: {0} · in {1} s",
+ "Закрыть приложение?": "Anwendung schließen?",
+ "Закрыть ADB Phone Explorer или вернуться в программу? Уведомления о звонках и сообщениях перестанут приходить.": "ADB Phone Explorer schließen oder zur Anwendung zurückkehren? Benachrichtigungen über Anrufe und Nachrichten werden dann nicht mehr angezeigt."
 }

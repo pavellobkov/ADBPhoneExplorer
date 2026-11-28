@@ -93,10 +93,15 @@ def main() -> int:
             short = re.search(r"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>", content)
             expect(f"macOS {name} CFBundleShortVersionString", short.group(1) if short else None, version)
 
-    # 5. The Windows installer name and the version embedded in its file name.
-    setups = sorted((ROOT / "dist").glob("ADBPhoneExplorer-*-win-x64-setup.exe")) if (ROOT / "dist").is_dir() else []
-    if setups:
-        expect("Windows setup name", setups[-1].name.split("-")[1], version)
+    # 5. The Windows installers (x64 and x86) and the portable archives.
+    for arch in ("x64", "x86"):
+        setups = sorted((ROOT / "dist").glob(f"ADBPhoneExplorer-*-win-{arch}-setup.exe")) if (ROOT / "dist").is_dir() else []
+        if setups:
+            expect(f"Windows {arch} setup name", setups[-1].name.split("-")[1], version)
+
+        portables = sorted((ROOT / "dist").glob(f"ADBPhoneExplorer-*-win-{arch}.zip")) if (ROOT / "dist").is_dir() else []
+        if portables:
+            expect(f"Windows {arch} zip name", portables[-1].name.split("-")[1], version)
 
     # 6. The application must not contain a hardcoded version: it reads the assembly version.
     about = read_text(ROOT / "src" / "ADBPhoneExplorer.App" / "Views" / "AboutWindow.axaml.cs")
