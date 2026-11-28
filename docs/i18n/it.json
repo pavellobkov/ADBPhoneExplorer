@@ -74,5 +74,6 @@
  "Сборка": "Build",
  "Архитектура": "Architettura",
  "Устройств найдено: {0}": "Dispositivi trovati: {0}",
- "Версия {0} · .NET 8 · Avalonia UI": "Versione {0} · .NET 8 · Avalonia UI"
+ "Версия {0} · .NET 8 · Avalonia UI": "Versione {0} · .NET 8 · Avalonia UI",
+ "Менеджер мобильных устройств": "Gestione dispositivi mobili"
 }

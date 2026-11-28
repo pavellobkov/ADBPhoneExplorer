@@ -22,6 +22,17 @@ public sealed class NotificationService : IDisposable
     private string? _shownRingingNumber;
     private bool _alertFromCall;
 
+    // An outgoing call placed from the application: the window with the "Reset" button is open
+    // and the call is monitored until it ends.
+    private CancellationTokenSource? _callWatch;
+    private NotificationWindow? _outgoingWindow;
+    private bool _outgoingWatching;
+    private bool _outgoingSeenOffHook;
+    private long _outgoingStartedAt;
+
+    /// <summary>The alert must stay on while a call is in progress (the reset timer is ignored).</summary>
+    private bool _alertHold;
+
     public NotificationService(AppServices services)
     {
         _services = services;
@@ -29,6 +40,144 @@ public sealed class NotificationService : IDisposable
 
     /// <summary>The last notification (for the log and tests).</summary>
     public string? LastNotification { get; private set; }
+
+    /// <summary>
+    /// An outgoing call was placed from the application: the tray icon turns red and a window with
+    /// the "Reset" button appears. The window closes by itself when the conversation ends.
+    /// </summary>
+    public void BeginOutgoingCall(string? number, string? name)
+    {
+        EndOutgoingCall(clearAlert: false);
+
+        _outgoingSeenOffHook = false;
+        _outgoingStartedAt = Environment.TickCount64;
+
+        _outgoingWindow = NotificationWindow.ForOutgoingCall(number, name, onReset: () => _ = HangUpAsync());
+        _outgoingWindow.Closed += (_, _) => _outgoingWindow = null;
+        Show(_outgoingWindow);
+
+        var who = string.IsNullOrWhiteSpace(name) ? number ?? "?" : name;
+        LastNotification = Loc.T("Исходящий звонок: {0}", who);
+        _alertFromCall = true;
+        _alertHold = true;
+        SetAlert(true, LastNotification);
+        NotificationShown?.Invoke(this, LastNotification);
+
+        _outgoingWatching = true;
+        _callWatch = new CancellationTokenSource();
+        _ = WatchOutgoingCallAsync(_callWatch.Token);
+    }
+
+    /// <summary>Reads the call state every two seconds until the conversation is over.</summary>
+    private async Task WatchOutgoingCallAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(true);
+                await CheckOutgoingCallAsync().ConfigureAwait(true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The call is over or the application is closing — nothing to do.
+        }
+        catch (Exception)
+        {
+            // Watching runs in the background: errors must not disturb the application.
+        }
+    }
+
+    /// <summary>Reads the call state and closes the outgoing call window when the call is over.</summary>
+    private async Task CheckOutgoingCallAsync()
+    {
+        if (!_outgoingWatching)
+        {
+            return;
+        }
+
+        var calls = _services.Session.Calls;
+        if (calls is null || _services.Session.State != ConnectionState.Connected)
+        {
+            LastNotification = Loc.T("Звонок прерван: телефон отключён");
+            EndOutgoingCall(clearAlert: true);
+            return;
+        }
+
+        var snapshot = await calls.ReadStateAsync().ConfigureAwait(true);
+        var elapsed = TimeSpan.FromMilliseconds(Environment.TickCount64 - _outgoingStartedAt);
+
+        switch (snapshot.State)
+        {
+            case CallState.OffHook:
+            case CallState.Ringing:
+                _outgoingSeenOffHook = true;
+                return;
+            case CallState.Unknown:
+                // The state cannot be read on this firmware: close the window by timeout only.
+                if (elapsed > TimeSpan.FromSeconds(90))
+                {
+                    EndOutgoingCall(clearAlert: true);
+                }
+
+                return;
+        }
+
+        // CallState.Idle
+        if (_outgoingSeenOffHook)
+        {
+            LastNotification = Loc.T("Звонок завершён");
+            EndOutgoingCall(clearAlert: true);
+            NotificationShown?.Invoke(this, LastNotification);
+            return;
+        }
+
+        // The phone has not put the call through yet: give it a few seconds to connect.
+        if (elapsed > TimeSpan.FromSeconds(20))
+        {
+            LastNotification = Loc.T("Звонок не начался");
+            EndOutgoingCall(clearAlert: true);
+            NotificationShown?.Invoke(this, LastNotification);
+        }
+    }
+
+    /// <summary>Closes the outgoing call window and stops watching the call.</summary>
+    private void EndOutgoingCall(bool clearAlert)
+    {
+        _outgoingWatching = false;
+        _callWatch?.Cancel();
+        _callWatch = null;
+
+        var window = _outgoingWindow;
+        _outgoingWindow = null;
+        if (window is not null)
+        {
+            try
+            {
+                window.CloseQuietly();
+            }
+            catch (Exception)
+            {
+                // The window may already be closed.
+            }
+        }
+
+        if (!clearAlert)
+        {
+            return;
+        }
+
+        _alertHold = false;
+        if (_alertFromCall)
+        {
+            _alertFromCall = false;
+            SetAlert(false);
+        }
+    }
+
+    /// <summary>The window of the outgoing call in progress (null when there is no call).</summary>
+    public NotificationWindow? OutgoingCallWindow => _outgoingWindow;
 
     /// <summary>A notification is shown (a red icon glows in the tray).</summary>
     public bool IsAlertActive { get; private set; }
@@ -62,6 +211,13 @@ public sealed class NotificationService : IDisposable
     private void OnAlertReset(object? sender, EventArgs e)
     {
         _alertResetTimer?.Stop();
+
+        // A call is in progress: the icon stays red until the conversation ends.
+        if (_alertHold)
+        {
+            return;
+        }
+
         SetAlert(false);
     }
 
@@ -70,7 +226,7 @@ public sealed class NotificationService : IDisposable
         IsAlertActive = active;
         _trayIcon?.SetAlert(active, message);
 
-        if (active)
+        if (active && !_alertHold)
         {
             _alertResetTimer?.Stop();
             _alertResetTimer?.Start();
@@ -239,9 +395,17 @@ public sealed class NotificationService : IDisposable
             var ok = await _services.Session.Calls.HangUpAsync().ConfigureAwait(true);
             LastNotification = ok ? Loc.T("Звонок завершён на телефоне") : Loc.T("Не удалось завершить звонок");
 
+            if (ok && _outgoingWatching)
+            {
+                LastNotification = Loc.T("Звонок завершён");
+                EndOutgoingCall(clearAlert: true);
+                return;
+            }
+
             if (ok && _alertFromCall)
             {
                 _alertFromCall = false;
+                _alertHold = false;
                 SetAlert(false);
             }
         }
@@ -286,5 +450,6 @@ public sealed class NotificationService : IDisposable
     {
         _timer?.Stop();
         _alertResetTimer?.Stop();
+        EndOutgoingCall(clearAlert: false);
     }
 }

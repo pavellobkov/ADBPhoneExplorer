@@ -13,6 +13,7 @@ public partial class SettingsWindow : Window
             if (DataContext is ViewModels.SettingsViewModel viewModel)
             {
                 viewModel.CloseRequested += (_, saved) => Close(saved);
+                Closed += (_, _) => viewModel.Detach();
             }
         };
     }

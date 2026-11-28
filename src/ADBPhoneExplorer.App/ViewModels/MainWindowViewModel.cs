@@ -68,18 +68,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         ShowVerboseCommand = services.Settings.Connection.VerboseCommandLog;
 
         Skins = services.Skins;
-        SkinOptions = ADBPhoneExplorer.App.Skins.SkinCatalog.All.Select(s => new SkinOption(s.Id, s.Name)).ToList();
         // Fields are filled directly: OnSelectedSkinChanged persists the settings,
         // and nothing needs to be saved at application start.
-        _selectedSkin = SkinOptions.FirstOrDefault(s => s.Id == services.Settings.Appearance.SkinId) ?? SkinOptions[0];
-        FlavourOptions = new List<FlavourOption>
-        {
-            new(Loc.T("Как в системе"), ThemeFlavour.System),
-            new(Loc.T("Светлая"), ThemeFlavour.Light),
-            new(Loc.T("Тёмная"), ThemeFlavour.Dark)
-        };
-        _selectedFlavour = FlavourOptions.FirstOrDefault(f => f.Value == services.Settings.Appearance.Flavour)
-                           ?? FlavourOptions[0];
+        RebuildAppearanceOptions();
 
         UpdateConnectionUi();
 
@@ -139,9 +130,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public Skins.SkinManager Skins { get; }
 
-    public IReadOnlyList<SkinOption> SkinOptions { get; }
+    /// <summary>Appearance skins — the captions follow the interface language.</summary>
+    public ObservableCollection<SkinOption> SkinOptions { get; } = new();
 
-    public IReadOnlyList<FlavourOption> FlavourOptions { get; }
+    /// <summary>Colour schemes (system / light / dark) — the captions follow the interface language.</summary>
+    public ObservableCollection<FlavourOption> FlavourOptions { get; } = new();
 
     [ObservableProperty]
     private SkinOption? _selectedSkin;
@@ -279,7 +272,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedSkinChanged(SkinOption? value)
     {
-        if (value is null)
+        if (value is null || _suppressAppearancePersist)
         {
             return;
         }
@@ -287,12 +280,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var settings = _services.Settings;
         settings.Appearance.SkinId = value.Id;
         _services.ApplySettings(settings);
-        StatusText = $"Скин: {value.Name}";
+        StatusText = Loc.T("Скин: {0}", value.Name);
     }
 
     partial void OnSelectedFlavourChanged(FlavourOption? value)
     {
-        if (value is null)
+        if (value is null || _suppressAppearancePersist)
         {
             return;
         }
@@ -300,7 +293,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var settings = _services.Settings;
         settings.Appearance.Flavour = value.Value;
         _services.ApplySettings(settings);
-        StatusText = $"Схема: {value.Name}";
+        StatusText = Loc.T("Схема: {0}", value.Name);
     }
 
     partial void OnSearchTextChanged(string value)
@@ -356,6 +349,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     private bool _suppressDeviceSelection;
+
+    /// <summary>Skins/schemes are being rebuilt for a language switch — do not persist the selection.</summary>
+    private bool _suppressAppearancePersist;
 
     private async Task ReconnectToSelectedDeviceAsync()
     {
@@ -1381,6 +1377,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             StatusText = ok
                 ? Loc.T("Звонок на номер {0}", number)
                 : Loc.T("Не удалось выполнить звонок");
+
+            if (ok)
+            {
+                // Red tray icon + a window with the "Reset" button; it closes when the call ends.
+                _services.Notifications.BeginOutgoingCall(number, SelectedContact.EffectiveDisplayName);
+            }
         }
         catch (Exception ex)
         {
@@ -1711,6 +1713,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var activeKey = ActiveSidebarItem?.Key;
 
         // The skin/scheme option captions are text too; the lists are refreshed.
+        RebuildAppearanceOptions();
         RebuildSidebar();
 
         if (activeKey is not null && FindSidebarItem(activeKey) is { } restored)
@@ -1729,6 +1732,40 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         // Rebuild the counters in the recreated sidebar items.
         UpdateCounts();
         StatusText = Loc.T("Готово");
+    }
+
+    /// <summary>
+    /// Rebuilds the skin and scheme lists so that their captions follow the interface language.
+    /// The selection is restored by id and value; the settings are not touched.
+    /// </summary>
+    private void RebuildAppearanceOptions()
+    {
+        var skinId = SelectedSkin?.Id ?? _services.Settings.Appearance.SkinId;
+        var flavour = SelectedFlavour?.Value ?? _services.Settings.Appearance.Flavour;
+
+        _suppressAppearancePersist = true;
+        try
+        {
+            SkinOptions.Clear();
+            foreach (var skin in ADBPhoneExplorer.App.Skins.SkinCatalog.All)
+            {
+                SkinOptions.Add(new SkinOption(skin.Id, skin.LocalizedName));
+            }
+
+            FlavourOptions.Clear();
+            FlavourOptions.Add(new FlavourOption(Loc.T("Как в системе"), ThemeFlavour.System));
+            FlavourOptions.Add(new FlavourOption(Loc.T("Светлая"), ThemeFlavour.Light));
+            FlavourOptions.Add(new FlavourOption(Loc.T("Тёмная"), ThemeFlavour.Dark));
+
+            SelectedSkin = SkinOptions.FirstOrDefault(s => s.Id == skinId) ?? SkinOptions[0];
+            SelectedFlavour = FlavourOptions.FirstOrDefault(f => f.Value == flavour) ?? FlavourOptions[0];
+            OnPropertyChanged(nameof(SelectedSkin));
+            OnPropertyChanged(nameof(SelectedFlavour));
+        }
+        finally
+        {
+            _suppressAppearancePersist = false;
+        }
     }
 
     private void RebuildSidebar()
@@ -2035,7 +2072,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             await File.WriteAllTextAsync(path, CsvContacts.Write(_allContacts), System.Text.Encoding.UTF8).ConfigureAwait(true);
             RememberBackupFolder(path);
-            StatusText = $"Экспортировано в CSV: {_allContacts.Count}";
+            StatusText = Loc.T("Экспортировано в CSV: {0}", _allContacts.Count);
             await _services.Dialogs.ShowMessageAsync(Loc.T("Экспорт завершён"),
                 Loc.T("Сохранено {0} контактов в файл: {1}", _allContacts.Count, path)).ConfigureAwait(true);
         }

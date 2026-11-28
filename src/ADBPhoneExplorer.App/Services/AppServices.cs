@@ -20,7 +20,7 @@ public sealed class AppServices
 
         // The environment variable lets the screenshot tool and automated tests work
         // with their own settings file and leave the user's configuration untouched.
-        var settingsPath = Environment.GetEnvironmentVariable("MPE_SETTINGS_PATH");
+        var settingsPath = Environment.GetEnvironmentVariable("ADBPE_SETTINGS_PATH");
         SettingsStore = new SettingsStore(string.IsNullOrWhiteSpace(settingsPath) ? null : settingsPath);
         Session = new DeviceSession();
         Skins = new SkinManager(application);

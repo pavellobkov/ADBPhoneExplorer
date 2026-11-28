@@ -23,6 +23,12 @@
         </StackPanel>
       </Grid>
 
+      <!-- Buttons for an outgoing call: hanging up closes the window when the call ends -->
+      <StackPanel Name="OutgoingButtons" Grid.Row="1" Orientation="Horizontal" Spacing="6" IsVisible="False">
+        <Button Name="ResetButton" Content="{loc:Tr 'Сбросить'}" Classes="danger" Click="OnReset"
+                ToolTip.Tip="{loc:Tr 'Завершить звонок на телефоне (input keyevent ENDCALL)'}" />
+      </StackPanel>
+
       <!-- Buttons for an incoming call -->
       <StackPanel Name="CallButtons" Grid.Row="1" Orientation="Horizontal" Spacing="6" IsVisible="False">
         <Button Name="AnswerButton" Content="{loc:Tr 'Взять трубку'}" Classes="primary" Click="OnAnswer"

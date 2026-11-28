@@ -1,3 +1,5 @@
+using ADBPhoneExplorer.Core.Localization;
+
 namespace ADBPhoneExplorer.App.Skins;
 
 /// <summary>
@@ -24,6 +26,12 @@ public sealed record SkinPalette(
     bool IsDark);
 
 /// <summary>A skin is a named set of palettes for the light and dark schemes.</summary>
+/// <remarks>
+/// <see cref="Name"/> and <see cref="Description"/> are localization keys (the skin name is a
+/// proper noun and is translated to itself, the description is a Russian source string).
+/// The localized values are available through <see cref="LocalizedName"/> and
+/// <see cref="LocalizedDescription"/>, so switching the language renames the skins.
+/// </remarks>
 public sealed record SkinDefinition(
     string Id,
     string Name,
@@ -31,6 +39,12 @@ public sealed record SkinDefinition(
     SkinPalette Light,
     SkinPalette Dark)
 {
+    /// <summary>Skin name in the current interface language.</summary>
+    public string LocalizedName => Loc.T(Name);
+
+    /// <summary>Skin description in the current interface language.</summary>
+    public string LocalizedDescription => Loc.T(Description);
+
     /// <summary>Colors for the preview circles in the settings window.</summary>
     public string[] PreviewColors(SkinPalette palette) =>
         new[] { palette.WindowBg, palette.Accent, palette.SurfaceBg, palette.Text };

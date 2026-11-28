@@ -56,10 +56,36 @@ sudo pacman -S --needed dotnet-sdk dotnet-runtime android-tools
 ```bash
 ./build.sh    # restore + сборка Release + автотесты
 ./run.sh      # запуск приложения (при необходимости сначала соберёт)
+./package.sh  # пакеты для Mint/Debian, Manjaro, Windows и macOS (в каталог dist/)
+```
+
+Чтобы приложение появилось в меню, а на панели задач была его иконка, зарегистрируйте ярлык для
+текущего пользователя (пакеты делают это сами):
+
+```bash
+./scripts/install-desktop.sh     # ярлык в меню + иконки в тему
+./scripts/install-desktop.sh --uninstall
 ```
 
 Приложение — обычное framework-dependent .NET-приложение. Чтобы посмотреть интерфейс без телефона,
 включите **демо-режим** в Настройках → Соединение (`Demo`).
+
+### Установка из пакета
+
+Готовые пакеты лежат в каталоге [dist](dist) этого репозитория. Пакет для Debian/Ubuntu/Linux Mint
+называется **`adb-phone-explorer`**:
+
+```bash
+sudo apt install ./dist/adb-phone-explorer_1.0.1_amd64.deb   # установка (apt ставит локальный файл)
+adb-phone-explorer                                           # запуск из терминала
+apt policy adb-phone-explorer                                # установленная версия
+sudo apt remove adb-phone-explorer                           # удаление
+```
+
+Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.1-1-x86_64.pkg.tar.zst`.
+Windows и macOS: распакуйте `ADBPhoneExplorer-1.0.1-win-x64.zip` или `ADBPhoneExplorer-1.0.1-osx-*.zip`
+(бандл `.app` для macOS перетаскивается в `/Applications`).
+Пакеты собираются командой `./package.sh`; версия берётся из `Directory.Build.props`.
 
 ### Подключение реального телефона
 
@@ -119,6 +145,11 @@ content query --uri content://com.android.contacts/data --where "mimetype IN (�
   предлагает «задать фото из файла» (отправляется через vCard).
 * Запись в read-only аккаунты (Exchange) невозможна.
 * MMS и двусторонняя синхронизация SMS/календаря не входят (только чтение этих таблиц).
+* **Bluetooth не поддерживается и появится не скоро.** У ADB есть только два транспорта — USB и
+  TCP/IP (Wi-Fi). Канала «ADB по Bluetooth» в Android нет: для него сначала нужен мост на телефоне
+  (приложение-помощник либо Bluetooth-тетеринг/PAN и дальше обычный TCP/IP). Это идея из дальнего
+  списка, а не ближайшая задача — используйте ADB по USB или по Wi-Fi
+  (Настройки → Соединение → Wi-Fi).
 
 ## Что делать, если не работает
 
@@ -127,6 +158,7 @@ content query --uri content://com.android.contacts/data --where "mimetype IN (�
 | «Устройство не найдено» | Кабель, отладка по USB; `adb devices` должен показывать `device` |
 | `Permission Denial` для контактов | Редкие прошивки без доступа у `shell`; см. `docs/ANDROID_CONTENT_PROVIDER.md` |
 | Большой список читается долго | Читать всю таблицу `data` медленно; приложение фильтрует по mimetype и читает порциями |
+| «А по Bluetooth можно?» | Нет — у ADB нет транспорта Bluetooth; только USB или Wi-Fi ADB |
 | Приложение зависло после пробуждения | Проверьте журнал системы: крах Cinnamon/muffin после выхода из S3 — проблема системы, не приложения |
 
 ## Лицензия

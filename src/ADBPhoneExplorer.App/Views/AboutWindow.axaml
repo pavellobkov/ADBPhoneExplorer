@@ -22,8 +22,9 @@
           </Border>
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="ADB Phone Explorer" Classes="title" />
-            <TextBlock Text="{loc:Tr 'Аналог MyPhoneExplorer для Linux Mint'}" Classes="muted" FontSize="12" />
+            <TextBlock Text="{loc:Tr 'Менеджер мобильных устройств'}" Classes="muted" FontSize="12" />
             <TextBlock x:Name="VersionTextBlock" Classes="muted" FontSize="11" />
+          <TextBlock Text="{loc:Tr 'Пакет: adb-phone-explorer'}" Classes="muted" FontSize="11" />
           </StackPanel>
         </StackPanel>
 

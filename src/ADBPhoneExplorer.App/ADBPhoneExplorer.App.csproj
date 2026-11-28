@@ -8,6 +8,19 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <TargetFramework>net8.0</TargetFramework>
+
+    <!-- Windows: the icon is embedded in the .exe, so the taskbar and Explorer show the phone -->
+    <ApplicationIcon Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win'))">$(MSBuildThisFileDirectory)../../packaging/icons/adb-phone-explorer.ico</ApplicationIcon>
+
+    <!-- File properties shown by the OS (Windows "Details", macOS "Get Info", Linux packages) -->
+    <Product>ADB Phone Explorer</Product>
+    <AssemblyTitle>ADB Phone Explorer</AssemblyTitle>
+    <Description>Mobile Device Manager for Android phones over ADB</Description>
+    <Company>Pavel Lobkov</Company>
+    <Authors>Pavel Lobkov</Authors>
+    <Copyright>Copyright (c) 2026 Pavel Lobkov</Copyright>
+    <PackageId>ADBPhoneExplorer</PackageId>
+    <RepositoryUrl>https://github.com/pavellobkov/ADBPhoneExplorer</RepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>

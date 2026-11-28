@@ -44,7 +44,7 @@ internal static class Program
         // Isolate the settings: the tool must not overwrite
         // the user's ~/.config/ADBPhoneExplorer/settings.json.
         var tempSettings = Path.Combine(Path.GetTempPath(), $"mpe-screenshots-{Guid.NewGuid():N}.json");
-        Environment.SetEnvironmentVariable("MPE_SETTINGS_PATH", tempSettings);
+        Environment.SetEnvironmentVariable("ADBPE_SETTINGS_PATH", tempSettings);
 
         AppBuilder.Configure<ADBPhoneExplorer.App.App>()
             .UseSkia()
@@ -617,7 +617,82 @@ internal static class Program
             Check($"Язык «{code}»: заголовок колонки", header == expected, $"ожидалось «{expected}», получено «{header}»");
         }
 
+        // The theme names follow the language too: skins and colour schemes are rebuilt.
+        foreach (var (code, expectedSkin, expectedScheme) in new[]
+                 {
+                     ("en", "High contrast", "Light"),
+                     ("ru", "Высокий контраст", "Светлая"),
+                     ("de", "Hoher Kontrast", "Hell"),
+                     ("el", "Υψηλή αντίθεση", "Φωτεινό")
+                 })
+        {
+            ApplyLanguage(services, code);
+            Pump();
+
+            var skinNames = viewModel.SkinOptions.Select(option => option.Name).ToList();
+            var schemeNames = viewModel.FlavourOptions.Select(option => option.Name).ToList();
+            Check($"Язык «{code}»: название скина", skinNames.Contains(expectedSkin),
+                string.Join(" | ", skinNames));
+            Check($"Язык «{code}»: название схемы", schemeNames.Contains(expectedScheme),
+                string.Join(" | ", schemeNames));
+            Check($"Язык «{code}»: скин не сбросился в настройках",
+                viewModel.SelectedSkin is not null && viewModel.SelectedFlavour is not null,
+                $"{viewModel.SelectedSkin?.Id} / {viewModel.SelectedFlavour?.Value}");
+        }
+
         ApplyLanguage(services, "en");
+        Pump();
+
+        // The contact card closes on Esc (and cancels the inline editing first).
+        var escCard = new ContactCardWindow { DataContext = new ContactCardViewModel(services, new Contact()) };
+        escCard.Show();
+        Pump();
+        var escClosed = false;
+        escCard.Closed += (_, _) => escClosed = true;
+        escCard.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = Key.Escape
+        });
+        Pump();
+        Check("Карточка контакта закрывается по Esc", escClosed || !escCard.IsVisible,
+            escClosed ? "окно закрыто" : "окно открыто");
+
+        // An outgoing call shows the "Reset" window and turns the tray icon red.
+        services.Notifications.BeginOutgoingCall("+7 900 000-00-00", "Esc test");
+        Pump();
+        Check("Исходящий звонок включает красную иконку", services.Notifications.IsAlertActive);
+        var outgoingWindow = services.Notifications.OutgoingCallWindow;
+        Check("Окно исходящего звонка с кнопкой «Сбросить»", outgoingWindow is not null,
+            outgoingWindow?.Title ?? "окно не найдено");
+        Check("В окне звонка есть кнопка «Сбросить»",
+            outgoingWindow is not null
+            && outgoingWindow.GetVisualDescendants()
+                .OfType<Button>()
+                .Any(button => button.Content?.ToString() == Loc.T("Сбросить")));
+        // The call ends on the phone: the window must close by itself and the icon must turn green.
+        var demoPhone = (services.Session.Transport as SimulatedShellTransport)?.Phone;
+        if (demoPhone is not null)
+        {
+            demoPhone.CallStateValue = 2;   // the conversation is in progress
+            RunSync(() => Task.Delay(TimeSpan.FromSeconds(3)));
+        }
+
+        var callWindowClosed = false;
+        for (var attempt = 0; attempt < 40 && demoPhone is not null && !callWindowClosed; attempt++)
+        {
+            demoPhone.CallStateValue = 0;   // the caller hung up at the end of the first wait
+            RunSync(() => Task.Delay(TimeSpan.FromMilliseconds(500)));
+            callWindowClosed = services.Notifications.OutgoingCallWindow is null;
+        }
+
+        if (demoPhone is not null)
+        {
+            Check("Окно звонка закрывается само после разговора", callWindowClosed);
+            Check("После разговора иконка трея снова обычная", !services.Notifications.IsAlertActive);
+        }
+
+        outgoingWindow?.Close();
         Pump();
 
         // Firmware that does not provide photos (Samsung): the card must explain this.

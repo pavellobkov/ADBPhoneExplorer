@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using ADBPhoneExplorer.Core.Localization;
 using ADBPhoneExplorer.App.ViewModels;
@@ -13,6 +14,26 @@ public partial class ContactCardWindow : Window
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    /// <summary>Esc cancels the inline editing (if any) or closes the card.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+
+            if (DataContext is ContactCardViewModel { IsEditing: true } editing)
+            {
+                editing.CancelEditCommand.Execute(null);
+                return;
+            }
+
+            Close();
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {

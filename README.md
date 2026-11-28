@@ -56,10 +56,36 @@ sudo pacman -S --needed dotnet-sdk dotnet-runtime android-tools
 ```bash
 ./build.sh    # restore + build (Release) + run the unit tests
 ./run.sh      # start the application (builds first if needed)
+./package.sh  # build packages for Mint/Debian, Manjaro, Windows and macOS (into dist/)
+```
+
+To get the application into the menu and to make the taskbar show its own icon, register the
+desktop entry for the current user (the packages do this automatically):
+
+```bash
+./scripts/install-desktop.sh     # add to the menu + install the icon theme files
+./scripts/install-desktop.sh --uninstall
 ```
 
 The app is a normal framework-dependent .NET application; to try the UI without a phone,
 enable **demo mode** in Settings → Connection (`Demo`).
+
+### Install from a package
+
+Prebuilt packages are committed to [dist](dist) in this repository. The Debian/Ubuntu/Linux Mint
+package is called **`adb-phone-explorer`**:
+
+```bash
+sudo apt install ./dist/adb-phone-explorer_1.0.1_amd64.deb   # install (apt resolves it locally)
+adb-phone-explorer                                           # start from a terminal
+apt policy adb-phone-explorer                                # installed version
+sudo apt remove adb-phone-explorer                           # uninstall
+```
+
+Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.1-1-x86_64.pkg.tar.zst`.
+Windows and macOS: unpack `ADBPhoneExplorer-1.0.1-win-x64.zip` or `ADBPhoneExplorer-1.0.1-osx-*.zip`
+(the macOS `.app` bundle is drag-and-drop to `/Applications`).
+The packages are built by `./package.sh`; the version comes from `Directory.Build.props`.
 
 ### Connecting a real phone
 
@@ -119,6 +145,11 @@ table on a real phone), and data is read in chunks so the contact list fills pro
   this and offers "set photo from file" (sent through vCard).
 * Writes to read-only accounts (Exchange) are not possible.
 * MMS and two-way SMS/calendar sync are out of scope (read-only for those tables).
+* **Bluetooth is not supported and will not be soon.** ADB knows only two transports: USB and
+  TCP/IP (Wi-Fi). Android has no ADB-over-Bluetooth channel, so a Bluetooth connection would need a
+  bridge on the phone first — a helper app, or Bluetooth tethering/PAN and then the usual TCP/IP
+  transport. That is a long-term idea, not a near-term feature: use USB or Wi-Fi ADB instead
+  (`Settings → Connection → Wi-Fi`).
 
 ## Troubleshooting
 
@@ -127,6 +158,7 @@ table on a real phone), and data is read in chunks so the contact list fills pro
 | "Device not found" | Check the cable and USB debugging; `adb devices` must show `device` |
 | `Permission Denial` for contacts | Rare firmware without `shell` access; see `docs/ANDROID_CONTENT_PROVIDER.md` |
 | Long contact list takes a while | The whole data table would be slow; the app filters by mimetype and reads in chunks |
+| "Can it work over Bluetooth?" | No — ADB has no Bluetooth transport; USB or Wi-Fi ADB only |
 | App freezes after the desktop resumes | Check the system journal — a Cinnamon/muffin crash after S3 resume is a system issue, not the app |
 
 ## License

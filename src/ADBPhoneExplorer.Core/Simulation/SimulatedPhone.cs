@@ -30,6 +30,15 @@ public sealed class SimulatedPhone
     /// </summary>
     public bool RejectBlobRead { get; set; }
 
+    /// <summary>
+    /// Call state reported by <c>dumpsys telephony.registry</c>: 0 — no call, 1 — ringing,
+    /// 2 — a conversation is in progress. Tests set it to imitate a call from the computer side.
+    /// </summary>
+    public int CallStateValue { get; set; }
+
+    /// <summary>Incoming number reported together with the call state.</summary>
+    public string? CallNumber { get; set; }
+
     /// <param name="language">
     /// Language of the demo data. Defaults to Russian so the unit tests keep stable names;
     /// the application passes the current UI language so the demo looks native.
@@ -331,16 +340,18 @@ public sealed class SimulatedPhone
         return new ShellResult(command, value, 0);
     }
 
-    private static ShellResult Dumpsys(string command, List<string> args)
+    private ShellResult Dumpsys(string command, List<string> args)
     {
         if (args.FirstOrDefault() == "telephony.registry")
         {
-            // The demo phone does not ring: the state is «no call». The format is as in Android 11+.
+            // The demo phone does not ring by itself: the state is "no call" unless a test
+            // wants to imitate a conversation. The format is as in Android 11+.
+            var state = CallStateValue.ToString(CultureInfo.InvariantCulture);
             return new ShellResult(command, string.Join('\n',
-                "mCallState=0",
-                "mCallIncomingNumber=",
-                "mCallState=0",
-                "mCallIncomingNumber="), 0);
+                "mCallState=" + state,
+                "mCallIncomingNumber=" + (CallNumber ?? string.Empty),
+                "mCallState=" + state,
+                "mCallIncomingNumber=" + (CallNumber ?? string.Empty)), 0);
         }
 
         if (args.FirstOrDefault() != "battery")

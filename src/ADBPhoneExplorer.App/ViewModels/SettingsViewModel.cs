@@ -38,6 +38,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private readonly AppServices _services;
     private readonly AppSettings _original;
     private readonly string _originalSkinId;
+
+    /// <summary>Skin/scheme lists are being rebuilt for a language switch — do not re-apply them.</summary>
+    private bool _suppressAppearanceApply;
     private readonly ThemeFlavour _originalFlavour;
 
     public SettingsViewModel(AppServices services)
@@ -52,10 +55,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _originalSkinId = _original.Appearance.SkinId;
         _originalFlavour = _original.Appearance.Flavour;
 
-        Sections.Add(new SettingsSection { Key = "connection", Title = Loc.T("Соединение"), Icon = "M4 12h16M12 4v16" });
-        Sections.Add(new SettingsSection { Key = "startup", Title = Loc.T("Запуск"), Icon = "M12 3v10m0 0l4-4m-4 4l-4-4M4 17h16" });
-        Sections.Add(new SettingsSection { Key = "appearance", Title = Loc.T("Внешний вид"), Icon = "M12 3a9 9 0 100 18 9 9 0 000-18z" });
-        Sections.Add(new SettingsSection { Key = "behaviour", Title = Loc.T("Поведение"), Icon = "M12 8v8m0 0l-3-3m3 3l3-3M4 6h16" });
+        BuildSections();
         Sections[0].IsSelected = true;
         SelectedSection = Sections[0];
 
@@ -70,22 +70,16 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ShowColumnOrg = !hiddenColumns.Contains("org", StringComparer.OrdinalIgnoreCase);
         ShowColumnSource = !hiddenColumns.Contains("source", StringComparer.OrdinalIgnoreCase);
 
-        foreach (var skin in SkinCatalog.All)
-        {
-            var palette = services.Skins.ResolvePalette(skin, _originalFlavour);
-            Skins.Add(new SkinPreview(
-                skin.Id,
-                skin.Name,
-                skin.Description,
-                new SolidColorBrush(Color.Parse(palette.WindowBg)),
-                new SolidColorBrush(Color.Parse(palette.Accent)),
-                new SolidColorBrush(Color.Parse(palette.SurfaceBg))));
-        }
+        BuildSkinPreviews();
 
+        BuildFlavourOptions();
         _selectedLanguage = LanguageOptions.FirstOrDefault(l => l.Code == _original.Appearance.Language)
                             ?? LanguageOptions[0];
         SelectedSkin = Skins.FirstOrDefault(s => s.Id == _original.Appearance.SkinId) ?? Skins[0];
         SelectedFlavour = FlavourOptions.FirstOrDefault(f => f.Value == _original.Appearance.Flavour) ?? FlavourOptions[0];
+
+        // The language can be changed right here in the window: the code-built captions follow it.
+        Localizer.Instance.LanguageChanged += OnLanguageChanged;
 
         // Copy the values from the settings into the editable properties.
         Mode = _original.Connection.Mode;
@@ -119,16 +113,85 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <summary>true — the settings were saved (OK), false — canceled.</summary>
     public event EventHandler<bool>? CloseRequested;
 
+    /// <summary>Fills the section tree (the titles are localized).</summary>
+    private void BuildSections()
+    {
+        var activeKey = SelectedSection?.Key ?? "connection";
+        Sections.Clear();
+        Sections.Add(new SettingsSection { Key = "connection", Title = Loc.T("Соединение"), Icon = "M4 12h16M12 4v16" });
+        Sections.Add(new SettingsSection { Key = "startup", Title = Loc.T("Запуск"), Icon = "M12 3v10m0 0l4-4m-4 4l-4-4M4 17h16" });
+        Sections.Add(new SettingsSection { Key = "appearance", Title = Loc.T("Внешний вид"), Icon = "M12 3a9 9 0 100 18 9 9 0 000-18z" });
+        Sections.Add(new SettingsSection { Key = "behaviour", Title = Loc.T("Поведение"), Icon = "M12 8v8m0 0l-3-3m3 3l3-3M4 6h16" });
+
+        var restored = Sections.FirstOrDefault(section => section.Key == activeKey) ?? Sections[0];
+        restored.IsSelected = true;
+        SelectedSection = restored;
+    }
+
+    /// <summary>Fills the skin preview list with the names of the current language.</summary>
+    private void BuildSkinPreviews()
+    {
+        var skinId = SelectedSkin?.Id ?? _originalSkinId;
+        Skins.Clear();
+        foreach (var skin in SkinCatalog.All)
+        {
+            var palette = _services.Skins.ResolvePalette(skin, SelectedFlavour?.Value ?? _originalFlavour);
+            Skins.Add(new SkinPreview(
+                skin.Id,
+                skin.LocalizedName,
+                skin.LocalizedDescription,
+                new SolidColorBrush(Color.Parse(palette.WindowBg)),
+                new SolidColorBrush(Color.Parse(palette.Accent)),
+                new SolidColorBrush(Color.Parse(palette.SurfaceBg))));
+        }
+
+        SelectedSkin = Skins.FirstOrDefault(skin => skin.Id == skinId) ?? Skins[0];
+        OnPropertyChanged(nameof(SelectedSkin));
+    }
+
+    /// <summary>Fills the colour scheme list with the names of the current language.</summary>
+    private void BuildFlavourOptions()
+    {
+        var flavour = SelectedFlavour?.Value ?? _originalFlavour;
+        FlavourOptions.Clear();
+        FlavourOptions.Add(new FlavourOption(Loc.T("Как в системе"), ThemeFlavour.System));
+        FlavourOptions.Add(new FlavourOption(Loc.T("Светлая"), ThemeFlavour.Light));
+        FlavourOptions.Add(new FlavourOption(Loc.T("Тёмная"), ThemeFlavour.Dark));
+
+        SelectedFlavour = FlavourOptions.FirstOrDefault(option => option.Value == flavour) ?? FlavourOptions[0];
+        OnPropertyChanged(nameof(SelectedFlavour));
+    }
+
+    /// <summary>The language changed inside this window: the code-built captions are rebuilt.</summary>
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        var settingsFolder = System.IO.Path.GetDirectoryName(_services.SettingsStore.FilePath);
+        SettingsFolder = string.IsNullOrEmpty(settingsFolder)
+            ? _services.SettingsStore.FilePath
+            : Loc.T("Каталог настроек: {0}", settingsFolder);
+
+        _suppressAppearanceApply = true;
+        try
+        {
+            BuildSections();
+            BuildFlavourOptions();
+            BuildSkinPreviews();
+        }
+        finally
+        {
+            _suppressAppearanceApply = false;
+        }
+    }
+
+    /// <summary>Stops listening for language changes (the window is closing).</summary>
+    public void Detach() => Localizer.Instance.LanguageChanged -= OnLanguageChanged;
+
     public ObservableCollection<SettingsSection> Sections { get; } = new();
 
     public ObservableCollection<SkinPreview> Skins { get; } = new();
 
-    public IReadOnlyList<FlavourOption> FlavourOptions { get; } = new List<FlavourOption>
-    {
-        new(Loc.T("Как в системе"), ThemeFlavour.System),
-        new(Loc.T("Светлая"), ThemeFlavour.Light),
-        new(Loc.T("Тёмная"), ThemeFlavour.Dark)
-    };
+    /// <summary>Colour schemes — the captions follow the interface language.</summary>
+    public ObservableCollection<FlavourOption> FlavourOptions { get; } = new();
 
     public ObservableCollection<string> Devices { get; } = new();
 
@@ -258,7 +321,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private string _settingsPath = string.Empty;
 
     /// <summary>The folder with the user settings (it can be opened and deleted).</summary>
-    public string SettingsFolder { get; } = string.Empty;
+    /// <summary>Path to the folder with the user settings (shown in the window).</summary>
+    [ObservableProperty]
+    private string _settingsFolder = string.Empty;
 
     /// <summary>Contact table columns: which ones to show.</summary>
     [ObservableProperty]
@@ -328,7 +393,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     partial void OnSelectedSkinChanged(SkinPreview? value)
     {
-        if (value is null || SelectedFlavour is null)
+        if (value is null || SelectedFlavour is null || _suppressAppearanceApply)
         {
             return;
         }
@@ -338,7 +403,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     partial void OnSelectedFlavourChanged(FlavourOption? value)
     {
-        if (value is null || SelectedSkin is null)
+        if (value is null || SelectedSkin is null || _suppressAppearanceApply)
         {
             return;
         }

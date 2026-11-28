@@ -15,6 +15,7 @@ public partial class NotificationWindow : Window
     private readonly DispatcherTimer _hideTimer;
     private Action? _onAnswer;
     private Action? _onHangUp;
+    private Action? _onReset;
 
     public NotificationWindow()
     {
@@ -59,6 +60,39 @@ public partial class NotificationWindow : Window
         return window;
     }
 
+    /// <summary>
+    /// Creates a window for an outgoing call that was placed from the application: it shows the
+    /// number and a single "Reset" (hang up) button. The window does not close by itself —
+    /// <see cref="ADBPhoneExplorer.App.Services.NotificationService"/> closes it when the call ends.
+    /// </summary>
+    public static NotificationWindow ForOutgoingCall(string? number, string? name, Action? onReset = null)
+    {
+        var window = new NotificationWindow();
+        window.Title = Loc.T("Исходящий звонок");
+        window._onReset = onReset;
+        window.Configure(
+            window.Title,
+            string.IsNullOrWhiteSpace(name) ? number ?? Loc.T("Неизвестный номер") : name,
+            number ?? string.Empty,
+            isCall: true,
+            showActions: false);
+
+        // The call is watched from the computer: the window stays until the conversation ends.
+        window._hideTimer.Interval = TimeSpan.FromMinutes(10);
+        return window;
+    }
+
+    /// <summary>Shows the "Reset" button of an outgoing call.</summary>
+    private void ShowOutgoingButtons()
+    {
+        this.FindControl<StackPanel>("OutgoingButtons")!.IsVisible = true;
+    }
+
+    private void OnReset(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        _onReset?.Invoke();
+    }
+
     /// <summary>Shows the call control buttons.</summary>
     private void ShowCallButtons()
     {
@@ -75,6 +109,13 @@ public partial class NotificationWindow : Window
     private void OnHangUp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         _onHangUp?.Invoke();
+        _hideTimer.Stop();
+        Close();
+    }
+
+    /// <summary>Called by the notification service when the conversation is over.</summary>
+    public void CloseQuietly()
+    {
         _hideTimer.Stop();
         Close();
     }
@@ -116,6 +157,11 @@ public partial class NotificationWindow : Window
             if (isCall && showActions)
             {
                 ShowCallButtons();
+            }
+
+            if (isCall && !showActions && _onReset is not null)
+            {
+                ShowOutgoingButtons();
             }
         };
     }
