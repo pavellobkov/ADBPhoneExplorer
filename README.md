@@ -84,7 +84,9 @@ sudo apt remove adb-phone-explorer                           # uninstall
 
 Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.1-1-x86_64.pkg.tar.zst`.
 Windows and macOS: unpack `ADBPhoneExplorer-1.0.1-win-x64.zip` or `ADBPhoneExplorer-1.0.1-osx-*.zip`
-(the macOS `.app` bundle is drag-and-drop to `/Applications`).
+(the macOS `.app` bundle is drag-and-drop to `/Applications`). These archives are self-contained
+(the .NET runtime is included), so Windows needs no installer: `.msi`/`.exe` setup files must be
+built on a Windows machine — WiX refuses to build on Linux.
 The packages are built by `./package.sh`; the version comes from `Directory.Build.props`.
 
 ### Connecting a real phone
