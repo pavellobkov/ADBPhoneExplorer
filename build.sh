@@ -17,4 +17,10 @@ echo "== build (Release) =="
 echo "== tests =="
 "$DOTNET" test tests/ADBPhoneExplorer.Core.Tests -c Release --no-build -v q
 
+# ./build.sh --package also builds the installation packages (see ./package.sh).
+if [ "${1:-}" = "--package" ]; then
+    echo "== packages =="
+    ./package.sh
+fi
+
 echo "== done: src/ADBPhoneExplorer.App/bin/Release/net8.0/ADBPhoneExplorer =="
