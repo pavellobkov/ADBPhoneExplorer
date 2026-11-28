@@ -4,13 +4,13 @@ using ADBPhoneExplorer.Core.Models;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Элемент выпадающего списка «тип телефона / e-mail / адреса».</summary>
+/// <summary>A drop-down list item for "phone / e-mail / address type".</summary>
 public sealed record TypeOption(int Value, string Label)
 {
     public override string ToString() => Label;
 }
 
-/// <summary>Базовый класс строки-редактора (телефон, e-mail, мессенджер, адрес).</summary>
+/// <summary>Base class for an editor row (phone, e-mail, messenger, address).</summary>
 public abstract partial class EntryRowViewModel : ObservableObject
 {
     protected EntryRowViewModel(Action<EntryRowViewModel>? remove)
@@ -18,13 +18,13 @@ public abstract partial class EntryRowViewModel : ObservableObject
         RemoveCommand = new RelayCommand(() => remove?.Invoke(this));
     }
 
-    /// <summary>_id соответствующей строки в таблице data (0 — новая запись).</summary>
+    /// <summary>The _id of the corresponding row in the data table (0 — a new record).</summary>
     public long DataId { get; set; }
 
     public IRelayCommand RemoveCommand { get; }
 }
 
-/// <summary>Строка «телефон».</summary>
+/// <summary>The "phone" row.</summary>
 public sealed partial class PhoneRowViewModel : EntryRowViewModel
 {
     [ObservableProperty]
@@ -72,7 +72,7 @@ public sealed partial class PhoneRowViewModel : EntryRowViewModel
     };
 }
 
-/// <summary>Строка «e-mail».</summary>
+/// <summary>The "e-mail" row.</summary>
 public sealed partial class EmailRowViewModel : EntryRowViewModel
 {
     [ObservableProperty]
@@ -115,7 +115,7 @@ public sealed partial class EmailRowViewModel : EntryRowViewModel
     };
 }
 
-/// <summary>Строка «мессенджер».</summary>
+/// <summary>The "messenger" row.</summary>
 public sealed partial class ImRowViewModel : EntryRowViewModel
 {
     [ObservableProperty]
@@ -201,7 +201,7 @@ public sealed partial class ImRowViewModel : EntryRowViewModel
     }
 }
 
-/// <summary>Строка «почтовый адрес».</summary>
+/// <summary>The "postal address" row.</summary>
 public sealed partial class AddressRowViewModel : EntryRowViewModel
 {
     [ObservableProperty]

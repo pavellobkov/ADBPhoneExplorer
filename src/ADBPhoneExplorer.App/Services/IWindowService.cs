@@ -2,29 +2,29 @@ using ADBPhoneExplorer.Core.Models;
 
 namespace ADBPhoneExplorer.App.Services;
 
-/// <summary>Что пользователь сделал в карточке контакта.</summary>
+/// <summary>What the user did in the contact card.</summary>
 public enum ContactCardAction
 {
-    /// <summary>Просто закрыл.</summary>
+    /// <summary>Simply closed it.</summary>
     None,
 
-    /// <summary>Нажал «Изменить» — нужно открыть редактор.</summary>
+    /// <summary>Pressed "Edit" — the editor needs to be opened.</summary>
     Edit,
 
-    /// <summary>Нажал «Написать SMS» — нужно открыть окно сообщения.</summary>
+    /// <summary>Pressed "Write SMS" — the message window needs to be opened.</summary>
     SendSms,
 
-    /// <summary>Данные карточки изменились (например, записано фото) — список нужно обновить.</summary>
+    /// <summary>The card data changed (for example, a photo was saved) — the list needs to be refreshed.</summary>
     Changed
 }
 
-/// <summary>Открытие окон-инструментов. Реализуется слоем представления.</summary>
+/// <summary>Opening tool windows. Implemented by the presentation layer.</summary>
 public interface IWindowService
 {
-    /// <summary>Окно редактирования контакта. Возвращает <c>true</c>, если контакт был сохранён.</summary>
+    /// <summary>Contact editor window. Returns <c>true</c> if the contact was saved.</summary>
     Task<bool> ShowContactEditorAsync(Contact contact, bool isNew);
 
-    /// <summary>Окно настроек. Возвращает <c>true</c>, если настройки были сохранены.</summary>
+    /// <summary>Settings window. Returns <c>true</c> if the settings were saved.</summary>
     Task<bool> ShowSettingsAsync();
 
     Task ShowDeviceInfoAsync();
@@ -38,25 +38,25 @@ public interface IWindowService
     Task ShowAboutAsync();
 
     /// <summary>
-    /// Карточка контакта. Возвращает действие пользователя; связанные окна
-    /// (редактор, SMS) открывает вызывающая сторона — так не возникает вложенных
-    /// модальных диалогов, которые Avalonia не показывает.
+    /// Contact card. Returns the user's action; the related windows
+    /// (editor, SMS) are opened by the caller — that way there are no nested
+    /// modal dialogs, which Avalonia does not display.
     /// </summary>
     Task<ContactCardAction> ShowContactCardAsync(Contact contact);
 
-    /// <summary>Окно «Написать SMS» (номер и, при необходимости, готовый текст).</summary>
+    /// <summary>"Write SMS" window (number and, if needed, ready-made text).</summary>
     Task ShowSmsComposeAsync(string contactName, string number, string? initialText = null);
 
-    /// <summary>Обозреватель файлов телефона.</summary>
+    /// <summary>Phone file browser.</summary>
     Task ShowFileBrowserAsync();
 
     /// <summary>
-    /// Окно «Новое событие». Возвращает <c>true</c>, если событие было добавлено на телефон.
+    /// "New event" window. Returns <c>true</c> if the event was added to the phone.
     /// </summary>
     Task<bool> ShowAddEventAsync(DateTime date);
 }
 
-/// <summary>Реализация-заглушка (используется в инструменте скриншотов и тестах).</summary>
+/// <summary>Stub implementation (used in the screenshot tool and in tests).</summary>
 public sealed class NullWindowService : IWindowService
 {
     public Task<bool> ShowContactEditorAsync(Contact contact, bool isNew) => Task.FromResult(false);

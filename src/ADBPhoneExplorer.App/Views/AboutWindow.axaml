@@ -23,11 +23,17 @@
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="ADB Phone Explorer" Classes="title" />
             <TextBlock Text="{loc:Tr 'Аналог MyPhoneExplorer для Linux Mint'}" Classes="muted" FontSize="12" />
-            <TextBlock Text="{loc:Tr 'Версия 1.0 · .NET 8 · Avalonia UI'}" Classes="muted" FontSize="11" />
+            <TextBlock x:Name="VersionTextBlock" Classes="muted" FontSize="11" />
           </StackPanel>
         </StackPanel>
 
         <Border Classes="divider" />
+
+        <StackPanel Spacing="2">
+          <TextBlock Text="{loc:Tr 'Разработчик: Pavel Lobkov'}" FontSize="12.5" />
+          <HyperlinkButton Content="https://linkedin.com/in/pavellobkov" Click="OnOpenAuthorPage"
+                           FontSize="12" />
+        </StackPanel>
 
         <TextBlock TextWrapping="Wrap" FontSize="12.5"
                    Text="{loc:Tr 'Приложение работает с телефоном через ADB: каждая операция — это shell-команда, которую выполняет системный контент-провайдер Android (content://com.android.contacts). Клиент не требует root и не устанавливает ничего на телефон.'}" />

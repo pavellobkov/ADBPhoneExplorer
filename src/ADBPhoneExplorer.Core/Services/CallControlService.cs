@@ -3,23 +3,23 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Services;
 
-/// <summary>Состояние телефона в отношении звонков.</summary>
+/// <summary>Phone call state.</summary>
 public enum CallState
 {
-    /// <summary>Нет активного звонка.</summary>
+    /// <summary>No active call.</summary>
     Idle,
 
-    /// <summary>Входящий звонок звонит — можно взять трубку.</summary>
+    /// <summary>An incoming call is ringing — it can be answered.</summary>
     Ringing,
 
-    /// <summary>Идёт разговор.</summary>
+    /// <summary>A call is in progress.</summary>
     OffHook,
 
-    /// <summary>Состояние прочитать не удалось.</summary>
+    /// <summary>The state could not be read.</summary>
     Unknown
 }
 
-/// <summary>Снимок состояния звонка: состояние и номер входящего.</summary>
+/// <summary>Call state snapshot: the state and the incoming number.</summary>
 public sealed record CallStateSnapshot(CallState State, string? Number)
 {
     public static readonly CallStateSnapshot UnknownState = new(CallState.Unknown, null);
@@ -28,12 +28,12 @@ public sealed record CallStateSnapshot(CallState State, string? Number)
 }
 
 /// <summary>
-/// Управление звонком с компьютера: взять трубку / положить трубку.
+/// Call control from the computer: answer / hang up.
 /// </summary>
 /// <remarks>
-/// Отдельного API для этого в ADB нет, но Android реагирует на мультимедийные клавиши:
-/// <c>KEYCODE_HEADSETHOOK</c> (79) принимает входящий звонок, <c>KEYCODE_ENDCALL</c> (6)
-/// завершает разговор. Команды выполняются на телефоне через <c>input keyevent</c>.
+/// ADB has no dedicated API for this, but Android reacts to media keys:
+/// <c>KEYCODE_HEADSETHOOK</c> (79) answers an incoming call, <c>KEYCODE_ENDCALL</c> (6)
+/// ends the call. The commands are executed on the phone via <c>input keyevent</c>.
 /// </remarks>
 public sealed class CallControlService : ContentRepository
 {
@@ -42,7 +42,7 @@ public sealed class CallControlService : ContentRepository
     {
     }
 
-    /// <summary>Взять трубку (принять входящий звонок).</summary>
+    /// <summary>Answer (accept an incoming call).</summary>
     public async Task<bool> AnswerAsync(CancellationToken cancellationToken = default)
     {
         var result = await RunAsync("input keyevent KEYCODE_HEADSETHOOK", cancellationToken)
@@ -50,7 +50,7 @@ public sealed class CallControlService : ContentRepository
         return result.Success;
     }
 
-    /// <summary>Завершить звонок (положить трубку).</summary>
+    /// <summary>End the call (hang up).</summary>
     public async Task<bool> HangUpAsync(CancellationToken cancellationToken = default)
     {
         var result = await RunAsync("input keyevent KEYCODE_ENDCALL", cancellationToken).ConfigureAwait(false);
@@ -58,8 +58,8 @@ public sealed class CallControlService : ContentRepository
     }
 
     /// <summary>
-    /// Читает текущее состояние звонка: <c>dumpsys telephony.registry</c> содержит
-    /// <c>mCallState</c> (0 — нет звонка, 1 — звонит, 2 — разговор) и <c>mCallIncomingNumber</c>.
+    /// Reads the current call state: <c>dumpsys telephony.registry</c> contains
+    /// <c>mCallState</c> (0 — no call, 1 — ringing, 2 — in call) and <c>mCallIncomingNumber</c>.
     /// </summary>
     public async Task<CallStateSnapshot> ReadStateAsync(CancellationToken cancellationToken = default)
     {
@@ -82,7 +82,7 @@ public sealed class CallControlService : ContentRepository
         }
     }
 
-    /// <summary>Разбирает вывод <c>dumpsys telephony.registry</c> (вынесено для тестов).</summary>
+    /// <summary>Parses the output of <c>dumpsys telephony.registry</c> (extracted for tests).</summary>
     public static CallStateSnapshot ParseState(string dumpsysOutput)
     {
         var states = new List<int>();
@@ -125,7 +125,7 @@ public sealed class CallControlService : ContentRepository
         return new CallStateSnapshot(callState, number);
     }
 
-    /// <summary>Позвонить на номер (открывает набор номера на телефоне).</summary>
+    /// <summary>Call a number (opens the dialer on the phone).</summary>
     public async Task<bool> DialAsync(string number, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(number))

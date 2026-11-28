@@ -6,7 +6,7 @@ using Xunit;
 
 namespace ADBPhoneExplorer.Core.Tests;
 
-/// <summary>Локализация: полнота каталога и переключение языка во время работы.</summary>
+/// <summary>Localization: catalog completeness and switching the language at runtime.</summary>
 public class LocalizationTests
 {
     [Fact]
@@ -14,15 +14,42 @@ public class LocalizationTests
     {
         var missing = new List<string>();
 
-        foreach (var (ru, en, de, el) in EnumerateCatalog())
+        foreach (var entry in EnumerateCatalog())
         {
+            var (ru, en, de, el, es, fr, it, kk, sr) = entry;
             if (string.IsNullOrWhiteSpace(ru)) missing.Add("пустой ключ");
             if (string.IsNullOrWhiteSpace(en)) missing.Add($"en: {ru}");
             if (string.IsNullOrWhiteSpace(de)) missing.Add($"de: {ru}");
             if (string.IsNullOrWhiteSpace(el)) missing.Add($"el: {ru}");
+            if (string.IsNullOrWhiteSpace(es)) missing.Add($"es: {ru}");
+            if (string.IsNullOrWhiteSpace(fr)) missing.Add($"fr: {ru}");
+            if (string.IsNullOrWhiteSpace(it)) missing.Add($"it: {ru}");
+            if (string.IsNullOrWhiteSpace(kk)) missing.Add($"kk: {ru}");
+            if (string.IsNullOrWhiteSpace(sr)) missing.Add($"sr: {ru}");
         }
 
         Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void New_Languages_Have_Base_Translations()
+    {
+        // The new locales (es/fr/it/kk/sr) so far cover the base set of strings: the rest
+        // fall back to English. The test makes sure the coverage does not collapse.
+        var counts = new Dictionary<string, int>();
+        foreach (var (ru, en, de, el, es, fr, it, kk, sr) in EnumerateCatalog())
+        {
+            counts["es"] = counts.GetValueOrDefault("es") + (es != en ? 1 : 0);
+            counts["fr"] = counts.GetValueOrDefault("fr") + (fr != en ? 1 : 0);
+            counts["it"] = counts.GetValueOrDefault("it") + (it != en ? 1 : 0);
+            counts["kk"] = counts.GetValueOrDefault("kk") + (kk != en && kk != ru ? 1 : 0);
+            counts["sr"] = counts.GetValueOrDefault("sr") + (sr != en && sr != ru ? 1 : 0);
+        }
+
+        foreach (var (language, count) in counts)
+        {
+            Assert.True(count >= 50, $"{language}: базовых переводов {count} (ожидалось ≥ 50)");
+        }
     }
 
     [Fact]
@@ -46,11 +73,14 @@ public class LocalizationTests
         var german = localizer[key];
         localizer.SetLanguage(Language.Greek);
         var greek = localizer[key];
+        localizer.SetLanguage(Language.Spanish);
+        var spanish = localizer[key];
 
         Assert.Equal("Settings", english);
         Assert.Equal("Настройки", russian);
         Assert.Equal("Einstellungen", german);
         Assert.Equal("Ρυθμίσεις", greek);
+        Assert.Equal("Configuración", spanish);
         Assert.NotEqual(english, german);
 
         localizer.SetLanguage(Language.English);
@@ -77,10 +107,15 @@ public class LocalizationTests
     {
         var problems = new List<string>();
 
-        foreach (var (ru, en, de, el) in EnumerateCatalog())
+        foreach (var entry in EnumerateCatalog())
         {
+            var (ru, en, de, el, es, fr, it, kk, sr) = entry;
             var expected = CountPlaceholders(ru);
-            foreach (var (language, text) in new[] { ("en", en), ("de", de), ("el", el) })
+            foreach (var (language, text) in new[]
+                     {
+                         ("en", en), ("de", de), ("el", el), ("es", es), ("fr", fr),
+                         ("it", it), ("kk", kk), ("sr", sr)
+                     })
             {
                 if (CountPlaceholders(text) != expected)
                 {
@@ -99,15 +134,22 @@ public class LocalizationTests
         Assert.Equal("ru", Language.Russian.Code());
         Assert.Equal("de", Language.German.Code());
         Assert.Equal("el", Language.Greek.Code());
+        Assert.Equal("es", Language.Spanish.Code());
+        Assert.Equal("fr", Language.French.Code());
+        Assert.Equal("it", Language.Italian.Code());
+        Assert.Equal("kk", Language.Kazakh.Code());
+        Assert.Equal("sr", Language.Serbian.Code());
         Assert.Equal("Deutsch", Language.German.NativeName());
         Assert.Equal(Language.Greek, LanguageInfo.FromCode("el"));
-        Assert.Equal(Language.English, LanguageInfo.FromCode("fr"));
+        Assert.Equal(Language.French, LanguageInfo.FromCode("fr"));
+        Assert.Equal(Language.English, LanguageInfo.FromCode("zz"));
+        Assert.Equal(9, LanguageInfo.All.Length);
     }
 
-    private static IEnumerable<(string Ru, string En, string De, string El)> EnumerateCatalog()
+    private static IEnumerable<(string Ru, string En, string De, string El, string Es, string Fr, string It, string Kk, string Sr)> EnumerateCatalog()
     {
-        // Каталог internal, поэтому читаем его через reflection — так тест видит те же данные,
-        // что использует приложение.
+        // The catalog is internal, so we read it via reflection — this way the test sees the same data
+        // that the application uses.
         var type = typeof(Localizer).Assembly.GetType("ADBPhoneExplorer.Core.Localization.StringCatalog");
         Assert.NotNull(type);
 
@@ -118,12 +160,18 @@ public class LocalizationTests
         var entries = (System.Collections.IEnumerable)field!.GetValue(null)!;
         foreach (var entry in entries)
         {
-            var tupleType = entry!.GetType();
+            // The 9-element ValueTuple is nested (Item8 = Rest), so we read it via ITuple.
+            var tuple = (System.Runtime.CompilerServices.ITuple)entry!;
             yield return (
-                (string)tupleType.GetField("Item1")!.GetValue(entry)!,
-                (string)tupleType.GetField("Item2")!.GetValue(entry)!,
-                (string)tupleType.GetField("Item3")!.GetValue(entry)!,
-                (string)tupleType.GetField("Item4")!.GetValue(entry)!);
+                (string)tuple[0]!,
+                (string)tuple[1]!,
+                (string)tuple[2]!,
+                (string)tuple[3]!,
+                (string)tuple[4]!,
+                (string)tuple[5]!,
+                (string)tuple[6]!,
+                (string)tuple[7]!,
+                (string)tuple[8]!);
         }
     }
 
@@ -142,7 +190,7 @@ public class LocalizationTests
     }
 }
 
-/// <summary>Фотографии контактов: чтение через content read + pull, запись через vCard.</summary>
+/// <summary>Contact photos: reading via content read + pull, writing via vCard.</summary>
 public sealed class ContactPhotoTests : IAsyncLifetime
 {
     private SimulatedPhone _phone = null!;
@@ -156,7 +204,7 @@ public sealed class ContactPhotoTests : IAsyncLifetime
         _transport = new SimulatedShellTransport(_phone, simulateLatency: false);
         await _transport.ConnectAsync();
 
-        // Кеш фото — во временном каталоге, чтобы тесты не трогали кеш пользователя.
+        // The photo cache lives in a temporary directory so the tests do not touch the user's cache.
         _cacheDirectory = Path.Combine(Path.GetTempPath(), "mpe-photo-cache-tests-" + Guid.NewGuid().ToString("N"));
         _service = new ContactsPhotoService(_transport, _cacheDirectory);
     }
@@ -191,7 +239,7 @@ public sealed class ContactPhotoTests : IAsyncLifetime
 
             var bytes = await File.ReadAllBytesAsync(target);
             Assert.True(bytes.Length > 40, $"файл слишком маленький: {bytes.Length}");
-            // PNG-сигнатура
+            // PNG signature
             Assert.Equal(0x89, bytes[0]);
             Assert.Equal(0x50, bytes[1]);
             Assert.Equal(0x4E, bytes[2]);
@@ -235,7 +283,7 @@ public sealed class ContactPhotoTests : IAsyncLifetime
 
             Assert.False(string.IsNullOrWhiteSpace(response));
 
-            // На «устройстве» должен оказаться vCard с PHOTO.
+            // A vCard with PHOTO must end up on the «device».
             var remote = _phone.DevicePath("/sdcard/Download/mpe_photo.vcf");
             Assert.True(File.Exists(remote));
             var vcard = await File.ReadAllTextAsync(remote);
@@ -251,7 +299,7 @@ public sealed class ContactPhotoTests : IAsyncLifetime
     [Fact]
     public async Task Firmware_That_Rejects_Blob_Returns_No_File_But_Photo_Exists()
     {
-        // Samsung не поддерживает content read для BLOB: фото есть, но прочитать нельзя.
+        // Samsung does not support content read for BLOBs: the photo exists but cannot be read.
         _phone.RejectBlobRead = true;
         var target = Path.Combine(Path.GetTempPath(), $"mpe-photo-reject-{Guid.NewGuid():N}.png");
 
@@ -284,7 +332,7 @@ public sealed class ContactPhotoTests : IAsyncLifetime
             var path = await service.DownloadPhotoAsync(1, target);
             Assert.NotNull(path);
 
-            // Второй вызов отдаёт фото из кеша даже если прошивка больше не отдаёт BLOB.
+            // The second call returns the photo from the cache even if the firmware no longer exposes the BLOB.
             _phone.RejectBlobRead = true;
             var cached = service.FindCachedPhoto(1);
             Assert.NotNull(cached);
@@ -317,7 +365,7 @@ public sealed class ContactPhotoTests : IAsyncLifetime
 
             Assert.Contains("BEGIN:VCARD", vcard);
             Assert.Contains("N:Петров;Иван;;;", vcard);
-            // Каждая строка base64 не длиннее 74 символов + префикс.
+            // Each base64 line is at most 74 characters long + the prefix.
             foreach (var line in vcard.Split("\r\n").Where(l => l.StartsWith(' ') || l.StartsWith("PHOTO")))
             {
                 Assert.True(line.Length <= 80, $"слишком длинная строка: {line.Length}");
@@ -330,7 +378,7 @@ public sealed class ContactPhotoTests : IAsyncLifetime
     }
 }
 
-/// <summary>Отправка SMS через автоматизацию интерфейса, обозреватель файлов, монитор событий.</summary>
+/// <summary>Sending SMS via UI automation, the file browser, the event monitor.</summary>
 public sealed class PhoneToolsTests : IAsyncLifetime
 {
     private SimulatedPhone _phone = null!;
@@ -348,7 +396,7 @@ public sealed class PhoneToolsTests : IAsyncLifetime
     [Fact]
     public void Finds_Send_Button_In_Samsung_UI_Dump()
     {
-        // Реальная разметка Samsung Messaging: кнопка отправки внизу справа.
+        // A real Samsung Messaging layout: the send button is at the bottom right.
         const string xml =
             "<hierarchy><node text=\"test\" resource-id=\"com.samsung.android.messaging:id/message_edit_text\" " +
             "bounds=\"[101,1422][602,1465]\" /><node text=\"\" " +
@@ -425,12 +473,12 @@ public sealed class PhoneToolsTests : IAsyncLifetime
         var monitor = new PhoneEventMonitor(_transport);
         await monitor.StartAsync();
 
-        // Сразу после старта новых событий нет.
+        // Right after the start there are no new events.
         var (calls, sms) = await monitor.PollAsync();
         Assert.Empty(calls);
         Assert.Empty(sms);
 
-        // Имитируем входящий звонок и сообщение.
+        // Simulate an incoming call and a message.
         await _transport.ExecuteAsync(
             "content insert --uri content://call_log/calls --bind number:s:+79001112233 " +
             "--bind 'name:s:Тест Звонок' --bind type:i:1 --bind date:l:" +
@@ -449,14 +497,14 @@ public sealed class PhoneToolsTests : IAsyncLifetime
         Assert.Single(newSms);
         Assert.Equal("Привет из теста", newSms[0].Body);
 
-        // Повторный опрос не должен повторять те же события.
+        // A repeated poll must not repeat the same events.
         var (againCalls, againSms) = await monitor.PollAsync();
         Assert.Empty(againCalls);
         Assert.Empty(againSms);
     }
 }
 
-/// <summary>SMS и календарь: экспорт/импорт и восстановление на телефоне.</summary>
+/// <summary>SMS and calendar: export/import and restoring to the phone.</summary>
 public sealed class BackupServiceTests : IAsyncLifetime
 {
     private SimulatedPhone _phone = null!;

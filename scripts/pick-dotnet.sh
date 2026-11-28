@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Выбирает подходящий dotnet: нужен рантайм 8+ (или SDK 8+ для сборки).
-# Порядок: dotnet из PATH → /usr/bin/dotnet → /usr/lib/dotnet/dotnet → ~/.dotnet/dotnet.
-# Печатает путь к исполняемому файлу; если ничего не подошло — "dotnet".
+# Picks a suitable dotnet: runtime 8+ is needed (or SDK 8+ for building).
+# Order: dotnet from PATH → /usr/bin/dotnet → /usr/lib/dotnet/dotnet → ~/.dotnet/dotnet.
+# Prints the executable path; when nothing matched — "dotnet".
 #
-# Использование:  DOTNET="$(scripts/pick-dotnet.sh)"; "$DOTNET" build …
+# Usage:  DOTNET="$(scripts/pick-dotnet.sh)"; "$DOTNET" build …
 
 set -uo pipefail
 
@@ -13,7 +13,7 @@ if command -v dotnet >/dev/null 2>&1; then
 fi
 candidates+=("/usr/bin/dotnet" "/usr/lib/dotnet/dotnet" "$HOME/.dotnet/dotnet")
 
-has_runtime() {  # $1 — путь; $2 — минимальная мажорная версия
+has_runtime() {  # $1 — path; $2 — minimum major version
   local exe="$1" min="$2" major
   [ -x "$exe" ] || return 1
   while read -r major; do
@@ -26,7 +26,7 @@ has_runtime() {  # $1 — путь; $2 — минимальная мажорна
   return 1
 }
 
-# 1) Предпочтительно тот, где есть 8-й рантайм (точное соответствие цели проекта).
+# 1) Prefer the one that has the 8th runtime (an exact match for the project target).
 for exe in "${candidates[@]}"; do
   if has_runtime "$exe" 8 && "$exe" --list-runtimes 2>/dev/null | grep -q 'Microsoft\.NETCore\.App 8\.'; then
     echo "$exe"
@@ -34,7 +34,7 @@ for exe in "${candidates[@]}"; do
   fi
 done
 
-# 2) Иначе подойдёт любой 9/10/11+ — сработает RollForward=LatestMajor.
+# 2) Otherwise any 9/10/11+ works — RollForward=LatestMajor takes care of it.
 for exe in "${candidates[@]}"; do
   if has_runtime "$exe" 9; then
     echo "$exe"
@@ -42,5 +42,5 @@ for exe in "${candidates[@]}"; do
   fi
 done
 
-# 3) Ничего не нашли — пусть пользователь увидит стандартную ошибку dotnet.
+# 3) Nothing found — let the user see the standard dotnet error.
 echo "dotnet"

@@ -2,7 +2,7 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Models;
 
-/// <summary>Запись журнала вызовов (<c>content://call_log/calls</c>).</summary>
+/// <summary>Call log entry (<c>content://call_log/calls</c>).</summary>
 public sealed class CallLogEntry
 {
     public long Id { get; set; }
@@ -11,7 +11,7 @@ public sealed class CallLogEntry
 
     public string? CachedName { get; set; }
 
-    /// <summary>1 — входящий, 2 — исходящий, 3 — пропущенный, 4 — голосовая почта, 5 — отклонённый, 6 — заблокированный.</summary>
+    /// <summary>1 — incoming, 2 — outgoing, 3 — missed, 4 — voicemail, 5 — rejected, 6 — blocked.</summary>
     public int Type { get; set; }
 
     public DateTimeOffset? Date { get; set; }
@@ -41,7 +41,7 @@ public sealed class CallLogEntry
     public string DateText => Date?.ToString("dd.MM.yyyy HH:mm") ?? "—";
 }
 
-/// <summary>Короткое сообщение SMS (<c>content://sms</c>).</summary>
+/// <summary>Short SMS message (<c>content://sms</c>).</summary>
 public sealed class SmsMessage
 {
     public long Id { get; set; }
@@ -50,7 +50,15 @@ public sealed class SmsMessage
 
     public string? Body { get; set; }
 
-    /// <summary>1 — входящее, 2 — исходящее, 3 — черновик, 4 — исходящее (очередь), 5 — ошибка, 6 — ожидание.</summary>
+    /// <summary>Sender/recipient name from the address book (filled in when the list is loaded).</summary>
+    public string? ContactName { get; set; }
+
+    /// <summary>«Name (number)» if the name is found, otherwise the number.</summary>
+    public string ContactDisplay => string.IsNullOrWhiteSpace(ContactName)
+        ? Address ?? "—"
+        : ContactName + " (" + (Address ?? "—") + ")";
+
+    /// <summary>1 — incoming, 2 — outgoing, 3 — draft, 4 — outgoing (queued), 5 — failed, 6 — pending.</summary>
     public int Type { get; set; }
 
     public DateTimeOffset? Date { get; set; }
@@ -79,7 +87,7 @@ public sealed class SmsMessage
     }
 }
 
-/// <summary>Закладка браузера (<c>content://browser/bookmarks</c>).</summary>
+/// <summary>Browser bookmark (<c>content://browser/bookmarks</c>).</summary>
 public sealed class Bookmark
 {
     public long Id { get; set; }
@@ -95,7 +103,7 @@ public sealed class Bookmark
     public string Display => string.IsNullOrWhiteSpace(Title) ? Url ?? string.Empty : Title!;
 }
 
-/// <summary>Событие календаря (<c>content://com.android.calendar/events</c>).</summary>
+/// <summary>Calendar event (<c>content://com.android.calendar/events</c>).</summary>
 public sealed class CalendarEvent
 {
     public long Id { get; set; }
@@ -114,10 +122,10 @@ public sealed class CalendarEvent
 
     public string? TimeZone { get; set; }
 
-    /// <summary>Идентификатор календаря (<c>calendar_id</c>).</summary>
+    /// <summary>Calendar identifier (<c>calendar_id</c>).</summary>
     public long CalendarId { get; set; }
 
-    /// <summary>Название календаря (если известно).</summary>
+    /// <summary>Calendar name (if known).</summary>
     public string? CalendarName { get; set; }
 
     public DateTimeOffset? Start =>
@@ -129,7 +137,7 @@ public sealed class CalendarEvent
     public string WhenText => Start is null ? "—" : Start.Value.ToString("dd.MM.yyyy HH:mm");
 }
 
-/// <summary>Календарь на телефоне (таблица <c>calendars</c> провайдера календаря).</summary>
+/// <summary>Calendar on the phone (<c>calendars</c> table of the calendar provider).</summary>
 public sealed class CalendarInfo
 {
     public long Id { get; set; }
@@ -140,16 +148,16 @@ public sealed class CalendarInfo
 
     public string? AccountType { get; set; }
 
-    /// <summary>Уровень доступа: 500 и выше — можно добавлять события.</summary>
+    /// <summary>Access level: 500 and above — events can be added.</summary>
     public int AccessLevel { get; set; }
 
-    /// <summary>Календарь включён в приложении «Календарь».</summary>
+    /// <summary>The calendar is enabled in the «Calendar» app.</summary>
     public bool IsVisible { get; set; } = true;
 
     /// <summary>
-    /// Локальный календарь («My calendar») — самый ожидаемый вариант по умолчанию,
-    /// как в MyPhoneExplorer. Служебные локальные календари (дни рождения контактов)
-    /// и календари аккаунтов идут после него.
+    /// Local calendar («My calendar») — the most expected default choice,
+    /// as in MyPhoneExplorer. Service local calendars (contact birthdays)
+    /// and account calendars come after it.
     /// </summary>
     public bool IsDefaultCandidate =>
         IsWritable
@@ -161,7 +169,7 @@ public sealed class CalendarInfo
         || (DisplayName ?? string.Empty).Contains("Birthday", StringComparison.OrdinalIgnoreCase)
         || (AccountName ?? string.Empty).Contains("samsungbirthday", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>В этот календарь разрешено писать.</summary>
+    /// <summary>Writing to this calendar is allowed.</summary>
     public bool IsWritable => AccessLevel >= 500;
 
     public string Label => string.IsNullOrWhiteSpace(AccountName)
@@ -169,7 +177,7 @@ public sealed class CalendarInfo
         : $"{DisplayName ?? $"#{Id}"} — {AccountName}";
 }
 
-/// <summary>Сведения об устройстве, полученные через <c>getprop</c> и <c>dumpsys</c>.</summary>
+/// <summary>Device information obtained via <c>getprop</c> and <c>dumpsys</c>.</summary>
 public sealed class DeviceInfo
 {
     public string? Serial { get; set; }
@@ -237,7 +245,7 @@ public sealed class DeviceInfo
         $"Android {AndroidVersion ?? "?"} (API {ApiLevel ?? "?"})";
 }
 
-/// <summary>Отчёт о прогрессе длительной операции ADB-сессии.</summary>
+/// <summary>Progress report for a long-running ADB session operation.</summary>
 public sealed class ProgressReport
 {
     public ProgressReport(string message, double? percent = null)
@@ -248,6 +256,6 @@ public sealed class ProgressReport
 
     public string Message { get; }
 
-    /// <summary>0..100, если известно.</summary>
+    /// <summary>0..100, if known.</summary>
     public double? Percent { get; }
 }

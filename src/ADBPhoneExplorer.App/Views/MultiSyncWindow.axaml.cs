@@ -20,7 +20,7 @@ public partial class MultiSyncWindow : Window
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Переводит звёздные ширины колонок в пиксели (см. <see cref="DataGridColumnSizer"/>).</summary>
+    /// <summary>Converts the star column widths to pixels (see <see cref="DataGridColumnSizer"/>).</summary>
     private void OnFirstLayoutUpdated(object? sender, EventArgs e)
     {
         LayoutUpdated -= OnFirstLayoutUpdated;

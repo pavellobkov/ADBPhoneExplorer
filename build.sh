@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Сборка ADB Phone Explorer и запуск автотестов.
+# Builds ADB Phone Explorer and runs the test suite.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -17,4 +17,4 @@ echo "== build (Release) =="
 echo "== tests =="
 "$DOTNET" test tests/ADBPhoneExplorer.Core.Tests -c Release --no-build -v q
 
-echo "== готово: src/ADBPhoneExplorer.App/bin/Release/net8.0/ADBPhoneExplorer =="
+echo "== done: src/ADBPhoneExplorer.App/bin/Release/net8.0/ADBPhoneExplorer =="

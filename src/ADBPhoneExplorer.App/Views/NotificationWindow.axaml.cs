@@ -7,8 +7,8 @@ using ADBPhoneExplorer.Core.Localization;
 namespace ADBPhoneExplorer.App.Views;
 
 /// <summary>
-/// Всплывающее уведомление о входящем звонке или сообщении (в духе MPE):
-/// появляется в правом нижнем углу, само закрывается через несколько секунд.
+/// A pop-up notification about an incoming call or message (in the spirit of MPE):
+/// it appears in the bottom-right corner and closes by itself after a few seconds.
 /// </summary>
 public partial class NotificationWindow : Window
 {
@@ -35,7 +35,7 @@ public partial class NotificationWindow : Window
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Создаёт уведомление о входящем звонке с кнопками управления.</summary>
+    /// <summary>Creates an incoming call notification with control buttons.</summary>
     public static NotificationWindow ForCall(
         string? number,
         string? name,
@@ -54,12 +54,12 @@ public partial class NotificationWindow : Window
             isCall: true,
             showActions: showActions);
 
-        // Для звонка окно не закрывается само — ждём решения пользователя.
+        // For a call the window does not close by itself — we wait for the user's decision.
         window._hideTimer.Interval = showActions ? TimeSpan.FromSeconds(60) : TimeSpan.FromSeconds(9);
         return window;
     }
 
-    /// <summary>Показывает кнопки управления звонком.</summary>
+    /// <summary>Shows the call control buttons.</summary>
     private void ShowCallButtons()
     {
         this.FindControl<StackPanel>("CallButtons")!.IsVisible = true;
@@ -85,7 +85,7 @@ public partial class NotificationWindow : Window
         Close();
     }
 
-    /// <summary>Создаёт уведомление о новом сообщении.</summary>
+    /// <summary>Creates a new message notification.</summary>
     public static NotificationWindow ForSms(string? address, string? body)
     {
         var window = new NotificationWindow();
@@ -120,7 +120,7 @@ public partial class NotificationWindow : Window
         };
     }
 
-    /// <summary>Ставит окно в правый нижний угол рабочей области.</summary>
+    /// <summary>Positions the window in the bottom-right corner of the work area.</summary>
     private static void PositionBottomRight(Window window)
     {
         var screen = window.Screens.Primary ?? window.Screens.All.FirstOrDefault();

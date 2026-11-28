@@ -6,7 +6,7 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Services;
 
-/// <summary>Сведения об устройстве и инструменты диагностики соединения.</summary>
+/// <summary>Device information and connection diagnostics tools.</summary>
 public sealed class DeviceInfoService : ContentRepository
 {
     public DeviceInfoService(IDeviceTransport transport)
@@ -40,7 +40,7 @@ public sealed class DeviceInfoService : ContentRepository
         return info;
     }
 
-    /// <summary>Все свойства, полученные одной командой <c>getprop</c>.</summary>
+    /// <summary>All properties obtained with a single <c>getprop</c> command.</summary>
     public async Task<Dictionary<string, string>> ReadPropertiesAsync(CancellationToken cancellationToken = default)
     {
         var result = await RunAsync("getprop", cancellationToken).ConfigureAwait(false);
@@ -48,7 +48,7 @@ public sealed class DeviceInfoService : ContentRepository
 
         foreach (var line in result.Output.Split('\n'))
         {
-            // Формат: [key]: [value]
+            // Format: [key]: [value]
             var match = Regex.Match(line, @"^\[(?<key>[^\]]+)\]:\s*\[(?<value>.*)\]\s*$");
             if (!match.Success)
             {
@@ -125,7 +125,7 @@ public sealed class DeviceInfoService : ContentRepository
         }
         catch (DeviceCommandException)
         {
-            // dumpsys может быть ограничен прошивкой — не критично.
+            // dumpsys may be restricted by the firmware — not critical.
         }
     }
 
@@ -167,8 +167,8 @@ public sealed class DeviceInfoService : ContentRepository
     }
 
     /// <summary>
-    /// Тест соединения: последовательно проверяет доступность shell, провайдера контактов
-    /// и прав на запись. Возвращает список результатов «проверка → статус».
+    /// Connection test: sequentially checks the availability of the shell, the contacts provider
+    /// and write permissions. Returns a list of «check → status» results.
     /// </summary>
     public async Task<IReadOnlyList<DiagnosticCheck>> RunDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
@@ -215,7 +215,7 @@ public sealed class DeviceInfoService : ContentRepository
     }
 }
 
-/// <summary>Результат одной проверки в тесте соединения.</summary>
+/// <summary>Result of a single check in the connection test.</summary>
 public sealed record DiagnosticCheck(string Name, bool Passed, string Details)
 {
     public string StatusText => Passed ? "OK" : "ОШИБКА";

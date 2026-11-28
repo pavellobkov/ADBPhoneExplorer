@@ -7,7 +7,7 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace ADBPhoneExplorer.App.Views;
 
-/// <summary>Универсальный диалог: сообщение, подтверждение, ошибка.</summary>
+/// <summary>Universal dialog: message, confirmation, error.</summary>
 public partial class MessageDialog : Window
 {
     public MessageDialog()
@@ -52,7 +52,7 @@ public partial class MessageDialog : Window
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Копирует заголовок и текст в буфер обмена — ошибку можно переслать текстом.</summary>
+    /// <summary>Copies the title and text to the clipboard — the error can be forwarded as text.</summary>
     private async void OnCopy(object? sender, RoutedEventArgs e)
     {
         var title = this.FindControl<TextBlock>("TitleText")?.Text ?? Title ?? string.Empty;
@@ -66,7 +66,7 @@ public partial class MessageDialog : Window
 
         this.FindControl<TextBlock>("CopyStatus")!.IsVisible = true;
 
-        // Журнал ошибок тоже пополняем — на случай, если окно уже закрыли.
+        // Also add it to the error log — in case the window has already been closed.
         ErrorLog.Record(title, message);
     }
 

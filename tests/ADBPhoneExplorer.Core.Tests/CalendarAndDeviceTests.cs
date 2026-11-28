@@ -5,7 +5,7 @@ using Xunit;
 
 namespace ADBPhoneExplorer.Core.Tests;
 
-/// <summary>Календарь: добавление события на телефон и список календарей.</summary>
+/// <summary>Calendar: adding an event to the phone and the list of calendars.</summary>
 public class CalendarServiceTests : IAsyncLifetime
 {
     private readonly SimulatedPhone _phone = new();
@@ -93,7 +93,7 @@ public class CalendarServiceTests : IAsyncLifetime
     }
 }
 
-/// <summary>Ввод времени с клавиатуры в окне события.</summary>
+/// <summary>Entering time from the keyboard in the event dialog.</summary>
 public class TimeInputParserTests
 {
     [Theory]
@@ -127,7 +127,7 @@ public class TimeInputParserTests
     }
 }
 
-/// <summary>Событие календаря: локальное время и подписи.</summary>
+/// <summary>Calendar event: local time and captions.</summary>
 public class CalendarEventModelTests
 {
     [Fact]
@@ -151,7 +151,7 @@ public class CalendarEventModelTests
     }
 }
 
-/// <summary>Состояние звонка из dumpsys telephony.registry.</summary>
+/// <summary>Call state from dumpsys telephony.registry.</summary>
 public class CallStateTests
 {
     [Fact]

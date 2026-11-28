@@ -3,32 +3,32 @@ using Avalonia.Threading;
 namespace ADBPhoneExplorer.App.Services;
 
 /// <summary>
-/// Сторож UI-потока: пока приложение живо, UI-поток отмечается раз в секунду. Фоновый поток
-/// проверяет отметку и, если UI-поток молчит дольше порога (признак зависания именно
-/// приложения), пишет последний этап в диагностику и закрывает приложение — чтобы оно
-/// не «держало» за собой рабочий стол и было чем ребутить.
+/// UI thread watchdog: while the application is alive, the UI thread ticks once a second. A background thread
+/// checks the tick and, if the UI thread stays silent longer than the threshold (a sign that the
+/// application itself is hung), writes the last stage to diagnostics and closes the application — so that it
+/// does not hold the desktop hostage and there is something to reboot.
 /// </summary>
 /// <remarks>
-/// Сторож не срабатывает, если сам фоновый поток тоже простаивал: значит, машина спала или
-/// подтормаживала целиком, и это не наше зависание. Срабатывает только когда система
-/// работает, а UI-поток приложения — нет.
+/// The watchdog does not fire if the background thread itself was idle: that means the machine was asleep or
+/// lagging as a whole, and this is not our hang. It fires only when the system
+/// is running, but the application's UI thread is not.
 /// </remarks>
 public static class UiWatchdog
 {
-    /// <summary>Сколько секунд молчания UI-потока считаем зависанием.</summary>
+    /// <summary>How many seconds of UI thread silence count as a hang.</summary>
     private const int StallSeconds = 60;
 
-    /// <summary>Проверка сторожа: раз в 2 секунды.</summary>
+    /// <summary>Watchdog check: once every 2 seconds.</summary>
     private const int CheckMilliseconds = 2000;
 
-    /// <summary>Если сам сторож простоял дольше — система стояла, не трогаем приложение.</summary>
+    /// <summary>If the watchdog itself was idle longer — the system was stalled, leave the application alone.</summary>
     private const int SelfStallMilliseconds = 15_000;
 
     private static readonly object Sync = new();
     private static long _lastBeat;
     private static bool _started;
 
-    /// <summary>Запускает сторож (идемпотентно). Вызывается один раз при старте приложения.</summary>
+    /// <summary>Starts the watchdog (idempotent). Called once at application startup.</summary>
     public static void Start()
     {
         lock (Sync)
@@ -68,7 +68,7 @@ public static class UiWatchdog
             var selfGap = now - lastSelfTick;
             lastSelfTick = now;
 
-            // Если простоял сам сторож — стояла вся машина (сон/подтормаживание), это не наш случай.
+            // If the watchdog itself was idle — the whole machine was stalled (sleep/lag), which is not our case.
             if (selfGap > SelfStallMilliseconds)
             {
                 continue;
@@ -82,7 +82,7 @@ public static class UiWatchdog
 
             DiagnosticsLog.Mark("UI-ПОТОК ЗАВИС", $"молчит {silence / 1000} с, последний этап: {DiagnosticsLog.CurrentStage}");
 
-            // Не держим рабочий стол в заложниках: закрываемся.
+            // Do not hold the desktop hostage: shut down.
             Environment.Exit(3);
         }
     }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ADBPhoneExplorer.Core.Abstractions;
+using ADBPhoneExplorer.Core.Security;
 using ADBPhoneExplorer.Core.Android;
 using ADBPhoneExplorer.Core.Localization;
 using ADBPhoneExplorer.Core.Models;
@@ -8,14 +9,14 @@ using ADBPhoneExplorer.Core.Models;
 namespace ADBPhoneExplorer.Core.Services;
 
 /// <summary>
-/// Фотографии контактов (строка mimetype=photo, BLOB в data15).
+/// Contact photos (mimetype=photo row, BLOB in data15).
 /// </summary>
 /// <remarks>
-/// Чтение: <c>content read</c> на телефоне пишет BLOB в файл, затем файл забирается по ADB.
-/// Запись: прямой <c>content update</c> не может передать двоичные данные — строка команды
-/// не предназначена для BLOB, поэтому фото записывается через импорт vCard с PHOTO:
-/// файл загружается на телефон и открывается системным приложением контактов,
-/// которое само сохраняет снимок в data15 (пользователь подтверждает импорт на телефоне).
+/// Reading: <c>content read</c> on the phone writes the BLOB into a file, then the file is pulled over ADB.
+/// Writing: a direct <c>content update</c> cannot transfer binary data — the command line
+/// is not meant for BLOBs, so the photo is written via a vCard import with PHOTO:
+/// the file is uploaded to the phone and opened with the system contacts app,
+/// which stores the picture in data15 itself (the user confirms the import on the phone).
 /// </remarks>
 public sealed class ContactsPhotoService : ContentRepository
 {
@@ -31,10 +32,30 @@ public sealed class ContactsPhotoService : ContentRepository
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "ADBPhoneExplorer", "photos");
     }
 
-    /// <summary>Каталог локального кеша фото (для контактов, чьи снимки уже скачаны).</summary>
+    /// <summary>Local photo cache directory (for contacts whose pictures are already downloaded).</summary>
     public string CacheDirectory => _cacheDirectory;
 
-    /// <summary>Путь к кешированному фото контакта, если оно есть.</summary>
+    /// <summary>Reads the photo from the cache (decrypting it); null — if there is no cache entry.</summary>
+    public byte[]? TryLoadCachedPhoto(long rawContactId)
+    {
+        var path = FindCachedPhoto(rawContactId);
+        if (path is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return CacheCipher.Decrypt(File.ReadAllBytes(path));
+        }
+        catch (Exception)
+        {
+            // Corrupted/outdated cache — assume there is no photo.
+            return null;
+        }
+    }
+
+    /// <summary>Path to the contact's cached photo, if there is one.</summary>
     public string? FindCachedPhoto(long rawContactId)
     {
         if (!Directory.Exists(_cacheDirectory))
@@ -54,7 +75,7 @@ public sealed class ContactsPhotoService : ContentRepository
         return null;
     }
 
-    /// <summary>Ищет строку photo у контакта.</summary>
+    /// <summary>Finds the photo row of a contact.</summary>
     public async Task<long?> FindPhotoDataIdAsync(long rawContactId, CancellationToken cancellationToken = default)
     {
         var rows = await QueryAsync(
@@ -69,12 +90,12 @@ public sealed class ContactsPhotoService : ContentRepository
             ?.GetLong("_id");
     }
 
-    /// <summary>true, если у контакта есть фото.</summary>
+    /// <summary>true if the contact has a photo.</summary>
     public async Task<bool> HasPhotoAsync(long rawContactId, CancellationToken cancellationToken = default) =>
         await FindPhotoDataIdAsync(rawContactId, cancellationToken).ConfigureAwait(false) is not null;
 
     /// <summary>
-    /// Скачивает фото контакта в локальный файл. Возвращает путь или <c>null</c>, если фото нет.
+    /// Downloads the contact's photo into a local file. Returns the path or <c>null</c> if there is no photo.
     /// </summary>
     public async Task<string?> DownloadPhotoAsync(
         long rawContactId,
@@ -84,11 +105,11 @@ public sealed class ContactsPhotoService : ContentRepository
         var dataId = await FindPhotoDataIdAsync(rawContactId, cancellationToken).ConfigureAwait(false);
         if (dataId is null)
         {
-            // Сначала пробуем кеш: фото могло быть уже скачано ранее.
-            return FindCachedPhoto(rawContactId);
+            // The cache is checked by the calling code (TryLoadCachedPhoto): the cache file is encrypted.
+            return null;
         }
 
-        // Прошивки по-разному отдают BLOB: пробуем несколько URI.
+        // Firmwares expose the BLOB differently: try several URIs.
         var uris = new List<string>
         {
             $"{ContactsContract.DataUri}/{dataId.Value}",
@@ -108,16 +129,16 @@ public sealed class ContactsPhotoService : ContentRepository
             }
         }
 
-        // Прошивка не отдаёт фото через ADB (например, Samsung) — вернём кеш, если есть.
-        return FindCachedPhoto(rawContactId);
+        // The firmware does not expose photos over ADB (for example, Samsung) — the calling code will check the cache.
+        return null;
     }
 
-    /// <summary>Пробует выгрузить BLOB по URI; true — если файл действительно непустой.</summary>
+    /// <summary>Tries to dump the BLOB at the given URI; true — if the file is really non-empty.</summary>
     private async Task<bool> TryReadBlobAsync(string uri, string localPath, CancellationToken cancellationToken)
     {
         try
         {
-            // content read пишет BLOB в файл на устройстве — двоичные данные не портятся pty.
+            // content read writes the BLOB into a file on the device — binary data is not corrupted by the pty.
             var command = "content read --uri " + ShellQuote.QuoteIfNeeded(uri) + " > " + RemotePhoto;
             var result = await RunAsync(command, cancellationToken).ConfigureAwait(false);
             if (!result.Success)
@@ -143,11 +164,13 @@ public sealed class ContactsPhotoService : ContentRepository
             Directory.CreateDirectory(_cacheDirectory);
             var extension = Path.GetExtension(localPath).TrimStart('.').ToLowerInvariant();
             var target = Path.Combine(_cacheDirectory, $"{rawContactId}.{(extension.Length == 0 ? "png" : extension)}");
-            File.Copy(localPath, target, overwrite: true);
+
+            // A photo is personal data: we write it to the cache encrypted (the key is bound to the user).
+            File.WriteAllBytes(target, CacheCipher.Encrypt(File.ReadAllBytes(localPath)));
         }
         catch (Exception)
         {
-            // Кеш — необязательная оптимизация.
+            // The cache is an optional optimization.
         }
     }
 
@@ -163,7 +186,7 @@ public sealed class ContactsPhotoService : ContentRepository
     }
 
     /// <summary>
-    /// Записывает фото контакта через vCard-импорт. Возвращает текст ответа телефона.
+    /// Writes the contact's photo via vCard import. Returns the phone's response text.
     /// </summary>
     public async Task<string> ImportPhotoAsync(
         Contact contact,
@@ -199,7 +222,7 @@ public sealed class ContactsPhotoService : ContentRepository
         }
     }
 
-    /// <summary>Собирает vCard 3.0 с встроенным фото (PHOTO;ENCODING=b).</summary>
+    /// <summary>Builds a vCard 3.0 with an embedded photo (PHOTO;ENCODING=b).</summary>
     public static string BuildPhotoVCard(Contact contact, string imagePath)
     {
         var base64 = Convert.ToBase64String(File.ReadAllBytes(imagePath));
@@ -227,8 +250,8 @@ public sealed class ContactsPhotoService : ContentRepository
 
         var prefix = "PHOTO;ENCODING=b;TYPE=" + type + ":";
 
-        // Строки vCard не должны превышать 74 символов вместе с именем свойства,
-        // поэтому первая строка короче, а продолжения начинаются с пробела.
+        // vCard lines must not exceed 74 characters together with the property name,
+        // so the first line is shorter and the continuations start with a space.
         const int lineLimit = 74;
         sb.Append(prefix);
 
@@ -262,7 +285,7 @@ public sealed class ContactsPhotoService : ContentRepository
         .Replace("\n", "\\n");
 }
 
-/// <summary>Резервное копирование и восстановление SMS (<c>content://sms</c>).</summary>
+/// <summary>SMS backup and restore (<c>content://sms</c>).</summary>
 public sealed class SmsBackupService : ContentRepository
 {
     private static readonly string[] Projection = { "_id", "address", "body", "type", "date", "read" };
@@ -272,7 +295,7 @@ public sealed class SmsBackupService : ContentRepository
     {
     }
 
-    /// <summary>Читает все сообщения (без ограничения по количеству).</summary>
+    /// <summary>Reads all messages (without any limit on the count).</summary>
     public async Task<IReadOnlyList<SmsMessage>> ReadAllAsync(CancellationToken cancellationToken = default)
     {
         var rows = await QueryAsync(
@@ -298,7 +321,7 @@ public sealed class SmsBackupService : ContentRepository
             .ToList();
     }
 
-    /// <summary>Сериализует сообщения в JSON (свой формат, совместимый с импортом).</summary>
+    /// <summary>Serializes messages into JSON (own format, compatible with import).</summary>
     public static string ExportJson(IEnumerable<SmsMessage> messages)
     {
         var payload = new SmsBackupFile
@@ -317,7 +340,7 @@ public sealed class SmsBackupService : ContentRepository
         return System.Text.Json.JsonSerializer.Serialize(payload, JsonOptions);
     }
 
-    /// <summary>Разбирает JSON резервной копии.</summary>
+    /// <summary>Parses the backup JSON.</summary>
     public static List<SmsMessage> ImportJson(string json)
     {
         var payload = System.Text.Json.JsonSerializer.Deserialize<SmsBackupFile>(json, JsonOptions);
@@ -336,7 +359,7 @@ public sealed class SmsBackupService : ContentRepository
         }).ToList();
     }
 
-    /// <summary>Записывает сообщения обратно на телефон через <c>content insert</c>.</summary>
+    /// <summary>Writes the messages back to the phone via <c>content insert</c>.</summary>
     public async Task<int> RestoreAsync(
         IEnumerable<SmsMessage> messages,
         IProgress<ProgressReport>? progress = null,
@@ -399,7 +422,7 @@ public sealed class SmsBackupService : ContentRepository
     }
 }
 
-/// <summary>Резервное копирование и восстановление календаря (iCalendar).</summary>
+/// <summary>Calendar backup and restore (iCalendar).</summary>
 public sealed class CalendarBackupService : ContentRepository
 {
     private static readonly string[] EventProjection =
@@ -442,7 +465,7 @@ public sealed class CalendarBackupService : ContentRepository
             .ToList();
     }
 
-    /// <summary>Первый доступный для записи календарь.</summary>
+    /// <summary>The first writable calendar.</summary>
     public async Task<long?> ResolveWritableCalendarIdAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -465,7 +488,7 @@ public sealed class CalendarBackupService : ContentRepository
         }
     }
 
-    /// <summary>Экспорт в формат iCalendar (.ics).</summary>
+    /// <summary>Export to the iCalendar format (.ics).</summary>
     public static string ExportICal(IEnumerable<CalendarEvent> events)
     {
         var sb = new StringBuilder();
@@ -508,7 +531,7 @@ public sealed class CalendarBackupService : ContentRepository
         return sb.ToString();
     }
 
-    /// <summary>Разбор .ics: поддерживаются VEVENT с DTSTART/DTEND/SUMMARY/LOCATION/DESCRIPTION.</summary>
+    /// <summary>Parsing .ics: VEVENT with DTSTART/DTEND/SUMMARY/LOCATION/DESCRIPTION is supported.</summary>
     public static List<CalendarEvent> ImportICal(string text)
     {
         var events = new List<CalendarEvent>();
@@ -575,7 +598,7 @@ public sealed class CalendarBackupService : ContentRepository
         return events;
     }
 
-    /// <summary>Записывает события на телефон через <c>content insert</c>.</summary>
+    /// <summary>Writes events to the phone via <c>content insert</c>.</summary>
     public async Task<int> RestoreAsync(
         IEnumerable<CalendarEvent> events,
         long calendarId,

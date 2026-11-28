@@ -3,14 +3,14 @@ using ADBPhoneExplorer.Core.Settings;
 namespace ADBPhoneExplorer.App.Services;
 
 /// <summary>
-/// Диагностический журнал приложения: короткие метки этапов (что нажали, что применяется,
-/// сколько заняло). Нужен, чтобы после зависания машины было видно, чем занималось
-/// приложение в последние секунды, — обычный <see cref="ErrorLog"/> пишет только ошибки,
-/// а зависание ошибки не оставляет.
+/// Application diagnostics log: short stage marks (what was clicked, what is being applied,
+/// how long it took). It is needed so that after the machine hangs it is clear what the
+/// application was doing in the last seconds — the regular <see cref="ErrorLog"/> logs only errors,
+/// and a hang leaves no error behind.
 /// </summary>
 /// <remarks>
-/// Файл открывается на дозапись при каждой метке и сразу сбрасывается на диск
-/// (никакого кэша в памяти): даже жёсткий ребут не потеряет последние строки.
+/// The file is opened for append on every mark and immediately flushed to disk
+/// (no in-memory cache): even a hard reboot will not lose the last lines.
 /// </remarks>
 public static class DiagnosticsLog
 {
@@ -18,13 +18,13 @@ public static class DiagnosticsLog
 
     private static readonly object Sync = new();
 
-    /// <summary>Путь к диагностическому журналу (рядом с settings.json).</summary>
+    /// <summary>Path to the diagnostics log (next to settings.json).</summary>
     public static string FilePath => Path.Combine(SettingsStore.DefaultDirectory, "diag.log");
 
-    /// <summary>Последний отмеченный этап (для сторожа UI-потока).</summary>
+    /// <summary>The last stage mark (for the UI thread watchdog).</summary>
     public static string CurrentStage { get; private set; } = "запуск";
 
-    /// <summary>Пишет строку этапа в журнал.</summary>
+    /// <summary>Writes a stage line to the log.</summary>
     public static void Mark(string stage, string? details = null)
     {
         lock (Sync)
@@ -47,18 +47,18 @@ public static class DiagnosticsLog
                     File.Delete(FilePath);
                 }
 
-                // File.AppendAllText открывает файл с FileShare.Read, дописывает и закрывает —
-                // после возврата строка уже на диске.
+                // File.AppendAllText opens the file with FileShare.Read, appends and closes —
+                // once it returns, the line is already on disk.
                 File.AppendAllText(FilePath, line + Environment.NewLine);
             }
             catch (Exception)
             {
-                // Диагностика не должна мешать приложению.
+                // Diagnostics must not get in the way of the application.
             }
         }
     }
 
-    /// <summary>Удобная обёртка: выполняет действие, пишет этап до и после с длительностью.</summary>
+    /// <summary>Convenient wrapper: runs an action, writes the stage before and after with its duration.</summary>
     public static void Timing(string stage, Action action)
     {
         var started = Environment.TickCount64;

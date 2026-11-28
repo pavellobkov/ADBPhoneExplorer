@@ -5,8 +5,8 @@ using ADBPhoneExplorer.Core.Localization;
 namespace ADBPhoneExplorer.Core.Simulation;
 
 /// <summary>
-/// Транспорт «демо-устройства»: все команды обрабатываются встроенным симулятором.
-/// Позволяет работать с приложением без телефона и проверять логику в автотестах.
+/// "Demo device" transport: all commands are handled by the built-in simulator.
+/// Lets the application run without a phone and lets tests check the logic.
 /// </summary>
 public sealed class SimulatedShellTransport : IDeviceTransport
 {
@@ -20,7 +20,7 @@ public sealed class SimulatedShellTransport : IDeviceTransport
         DisplayName = _phone.Model;
     }
 
-    /// <summary>Симулятор, которым управляет транспорт — доступен тестам.</summary>
+    /// <summary>The simulator behind the transport — available to tests.</summary>
     public SimulatedPhone Phone => _phone;
 
     public string DisplayName { get; }
@@ -58,14 +58,14 @@ public sealed class SimulatedShellTransport : IDeviceTransport
 
         if (_simulateLatency)
         {
-            // Небольшая задержка делает поведение похожим на реальный ADB.
+            // A small delay makes the behaviour look like real ADB.
             await Task.Delay(2, cancellationToken).ConfigureAwait(false);
         }
 
         return _phone.Execute(command);
     }
 
-    /// <summary>В демо-режиме «загрузка на телефон» копирует файл в виртуальную ФС.</summary>
+    /// <summary>In demo mode "upload to the phone" copies the file into the virtual FS.</summary>
     public Task PushFileAsync(string localPath, string remotePath, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(localPath))
@@ -77,7 +77,7 @@ public sealed class SimulatedShellTransport : IDeviceTransport
         return Task.CompletedTask;
     }
 
-    /// <summary>В демо-режиме «скачивание» копирует файл из виртуальной ФС.</summary>
+    /// <summary>In demo mode "download" copies the file from the virtual FS.</summary>
     public Task PullFileAsync(string remotePath, string localPath, CancellationToken cancellationToken = default)
     {
         var source = _phone.DevicePath(remotePath);
@@ -96,7 +96,7 @@ public sealed class SimulatedShellTransport : IDeviceTransport
         return Task.CompletedTask;
     }
 
-    /// <summary>Каталог «файловой системы» телефона в демо-режиме.</summary>
+    /// <summary>Demo phone "file system" folder.</summary>
     public Task<IReadOnlyList<RemoteFileEntry>> ListDirectoryAsync(
         string path,
         CancellationToken cancellationToken = default)
@@ -127,7 +127,7 @@ public sealed class SimulatedShellTransport : IDeviceTransport
             .ToList());
     }
 
-    /// <summary>Удаление файла или каталога в демо-режиме.</summary>
+    /// <summary>Deleting a file or folder in demo mode.</summary>
     public Task DeletePathAsync(string path, bool recursive, CancellationToken cancellationToken = default)
     {
         var target = _phone.DevicePath(path);
@@ -150,7 +150,7 @@ public sealed class SimulatedShellTransport : IDeviceTransport
         return Task.CompletedTask;
     }
 
-    /// <summary>Создание каталога в демо-режиме.</summary>
+    /// <summary>Creating a folder in demo mode.</summary>
     public Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(_phone.DevicePath(path));
@@ -164,7 +164,7 @@ public sealed class SimulatedShellTransport : IDeviceTransport
     }
 }
 
-/// <summary>Создаёт транспорт под выбранный способ подключения.</summary>
+/// <summary>Creates the transport for the selected connection method.</summary>
 public static class DeviceTransportFactory
 {
     public static IDeviceTransport Create(ConnectionSettings settings) => settings.Mode switch
@@ -173,6 +173,6 @@ public static class DeviceTransportFactory
         _ => new Adb.AdbShellTransport(settings)
     };
 
-    /// <summary>Создаёт транспорт демо-режима (используется кнопкой «Попробовать без телефона»).</summary>
+    /// <summary>Creates the demo transport (used by the "Try without a phone" button).</summary>
     public static IDeviceTransport CreateDemo() => new SimulatedShellTransport(new SimulatedPhone(), simulateLatency: false);
 }

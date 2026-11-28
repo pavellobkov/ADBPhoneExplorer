@@ -9,10 +9,10 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Строка таблицы «свойство → значение».</summary>
+/// <summary>A "property → value" table row.</summary>
 public sealed record InfoRow(string Name, string Value);
 
-/// <summary>Окно «Информация о телефоне».</summary>
+/// <summary>The "Phone info" window.</summary>
 public sealed partial class DeviceInfoViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -57,7 +57,7 @@ public sealed partial class DeviceInfoViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Заполняет таблицу значениями (вынесено для тестов и инструмента скриншотов).</summary>
+    /// <summary>Fills the table with values (extracted for tests and the screenshot tool).</summary>
     public void Fill(DeviceInfo info)
     {
         Rows.Clear();
@@ -98,7 +98,7 @@ public sealed partial class DeviceInfoViewModel : ViewModelBase
     }
 }
 
-/// <summary>Окно «Тест соединения».</summary>
+/// <summary>The "Connection test" window.</summary>
 public sealed partial class DiagnosticsViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -150,7 +150,7 @@ public sealed partial class DiagnosticsViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Заполнение из готового списка (для скриншотов).</summary>
+    /// <summary>Filling from a ready-made list (for screenshots).</summary>
     public void Fill(IEnumerable<DiagnosticCheck> checks)
     {
         Checks.Clear();
@@ -163,7 +163,7 @@ public sealed partial class DiagnosticsViewModel : ViewModelBase
     }
 }
 
-/// <summary>Окно «Журнал команд» — показывает реальные shell-команды.</summary>
+/// <summary>The "Command log" window — shows the real shell commands.</summary>
 public sealed partial class CommandLogViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -196,17 +196,17 @@ public sealed partial class CommandLogViewModel : ViewModelBase
     [RelayCommand]
     private void CopyAll()
     {
-        // Копирование выполняет представление (нужен доступ к буферу обмена).
+        // Copying is done by the view (it needs clipboard access).
         CopyRequested?.Invoke(this, string.Join(Environment.NewLine, Commands));
     }
 
     public event EventHandler<string>? CopyRequested;
 }
 
-/// <summary>Действие в плане мультисинхронизации, подготовленное для отображения.</summary>
+/// <summary>An action in the multi-sync plan, prepared for display.</summary>
 public sealed record SyncPlanRow(string Action, string Contact, string Details);
 
-/// <summary>Окно «Multi-sync»: синхронизация телефон ↔ файл.</summary>
+/// <summary>The "Multi-sync" window: phone ↔ file synchronization.</summary>
 public sealed partial class MultiSyncViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -340,7 +340,7 @@ public sealed partial class MultiSyncViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Задаёт файл напрямую (используется инструментом скриншотов и тестами).</summary>
+    /// <summary>Sets the file directly (used by the screenshot tool and tests).</summary>
     public async Task SetFileAsync(string path)
     {
         _filePath = path;
@@ -348,7 +348,7 @@ public sealed partial class MultiSyncViewModel : ViewModelBase
         await LoadLocalAsync().ConfigureAwait(true);
     }
 
-    // ---------------------------------------------------------------- SMS/календарь --
+    // ---------------------------------------------------------------- SMS/calendar --
 
     [ObservableProperty]
     private string _smsStatus = string.Empty;
@@ -356,7 +356,7 @@ public sealed partial class MultiSyncViewModel : ViewModelBase
     [ObservableProperty]
     private string _calendarStatus = string.Empty;
 
-    /// <summary>Экспорт всех SMS в JSON-файл.</summary>
+    /// <summary>Export all SMS to a JSON file.</summary>
     [RelayCommand]
     private async Task ExportSmsAsync()
     {
@@ -394,7 +394,7 @@ public sealed partial class MultiSyncViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Импорт SMS из JSON-файла на телефон.</summary>
+    /// <summary>Import SMS from a JSON file to the phone.</summary>
     [RelayCommand]
     private async Task ImportSmsAsync()
     {
@@ -442,7 +442,7 @@ public sealed partial class MultiSyncViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Экспорт событий календаря в .ics.</summary>
+    /// <summary>Export calendar events to .ics.</summary>
     [RelayCommand]
     private async Task ExportCalendarAsync()
     {
@@ -480,7 +480,7 @@ public sealed partial class MultiSyncViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Импорт событий из .ics в календарь телефона.</summary>
+    /// <summary>Import events from .ics into the phone calendar.</summary>
     [RelayCommand]
     private async Task ImportCalendarAsync()
     {

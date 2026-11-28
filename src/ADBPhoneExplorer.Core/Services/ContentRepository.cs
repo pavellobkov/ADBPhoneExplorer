@@ -5,8 +5,8 @@ using ADBPhoneExplorer.Core.Localization;
 namespace ADBPhoneExplorer.Core.Services;
 
 /// <summary>
-/// База для сервисов, читающих данные из контент-провайдеров Android
-/// через команду <c>content query</c>.
+/// Base class for services reading data from Android content providers
+/// through the <c>content query</c> command.
 /// </summary>
 public abstract class ContentRepository
 {
@@ -17,10 +17,10 @@ public abstract class ContentRepository
 
     protected IDeviceTransport Transport { get; }
 
-    /// <summary>Журнал выполненных команд — используется окном «Инструменты → Журнал команд».</summary>
+    /// <summary>Executed command log — used by the "Tools → Command log" window.</summary>
     public event EventHandler<string>? CommandExecuted;
 
-    /// <summary>Выполняет <c>content query</c> и разбирает вывод.</summary>
+    /// <summary>Runs <c>content query</c> and parses the output.</summary>
     protected async Task<List<ContentRow>> QueryAsync(
         string uri,
         IReadOnlyList<string>? projection = null,
@@ -40,9 +40,9 @@ public abstract class ContentRepository
     }
 
     /// <summary>
-    /// Проверяет результат команды записи и при необходимости добавляет подсказку:
-    /// часть прошивок (Samsung) не принимает значения с двоеточием в <c>--bind</c> —
-    /// утилита <c>content</c> отвечает «usage» и ничего не записывает.
+    /// Checks the result of a write command and adds a hint when needed:
+    /// some firmware (Samsung) rejects values with a colon inside <c>--bind</c> —
+    /// the <c>content</c> tool answers "usage" and writes nothing.
     /// </summary>
     protected static void ThrowIfFailedWithHint(ShellResult result, string command)
     {
@@ -66,14 +66,14 @@ public abstract class ContentRepository
         result.ThrowIfFailed();
     }
 
-    /// <summary>Выполняет произвольную shell-команду, логируя её.</summary>
+    /// <summary>Runs an arbitrary shell command, logging it.</summary>
     protected async Task<ShellResult> RunAsync(string command, CancellationToken cancellationToken = default)
     {
         CommandExecuted?.Invoke(this, command);
         return await Transport.ExecuteAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Читает одно значение из <c>getprop</c> или другой shell-команды.</summary>
+    /// <summary>Reads a single value from <c>getprop</c> or another shell command.</summary>
     protected async Task<string?> ReadValueAsync(string command, CancellationToken cancellationToken = default)
     {
         var result = await RunAsync(command, cancellationToken).ConfigureAwait(false);

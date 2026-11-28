@@ -23,7 +23,7 @@
         </StackPanel>
       </Grid>
 
-      <!-- Кнопки для входящего звонка -->
+      <!-- Buttons for an incoming call -->
       <StackPanel Name="CallButtons" Grid.Row="1" Orientation="Horizontal" Spacing="6" IsVisible="False">
         <Button Name="AnswerButton" Content="{loc:Tr 'Взять трубку'}" Classes="primary" Click="OnAnswer"
                 ToolTip.Tip="{loc:Tr 'Принять звонок на телефоне (input keyevent HEADSETHOOK)'}" />

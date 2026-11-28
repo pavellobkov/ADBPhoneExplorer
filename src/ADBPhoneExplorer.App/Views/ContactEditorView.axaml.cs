@@ -3,7 +3,7 @@ using Avalonia.Markup.Xaml;
 
 namespace ADBPhoneExplorer.App.Views;
 
-/// <summary>Форма редактирования контакта: используется и в отдельном окне, и в карточке.</summary>
+/// <summary>The contact edit form: used both in a separate window and in the card.</summary>
 public partial class ContactEditorView : UserControl
 {
     public ContactEditorView()

@@ -3,77 +3,107 @@ using System.Globalization;
 
 namespace ADBPhoneExplorer.Core.Localization;
 
-/// <summary>Язык интерфейса.</summary>
+/// <summary>Interface language.</summary>
 public enum Language
 {
-    /// <summary>Английский — язык по умолчанию.</summary>
+    /// <summary>English — the default language.</summary>
     English = 0,
 
     Russian = 1,
     German = 2,
-    Greek = 3
+    Greek = 3,
+    Spanish = 4,
+    French = 5,
+    Italian = 6,
+    Kazakh = 7,
+    Serbian = 8
 }
 
-/// <summary>Сведения о поддерживаемых языках.</summary>
+/// <summary>Information about the supported languages.</summary>
 public static class LanguageInfo
 {
-    /// <summary>Все языки в порядке отображения.</summary>
+    /// <summary>All languages in display order.</summary>
     public static readonly Language[] All =
     {
         Language.English,
         Language.Russian,
         Language.German,
-        Language.Greek
+        Language.Greek,
+        Language.Spanish,
+        Language.French,
+        Language.Italian,
+        Language.Kazakh,
+        Language.Serbian
     };
 
-    /// <summary>Код языка (для файлов настроек и настроек ОС).</summary>
+    /// <summary>Language code (for settings files and OS settings).</summary>
     public static string Code(this Language language) => language switch
     {
         Language.Russian => "ru",
         Language.German => "de",
         Language.Greek => "el",
+        Language.Spanish => "es",
+        Language.French => "fr",
+        Language.Italian => "it",
+        Language.Kazakh => "kk",
+        Language.Serbian => "sr",
         _ => "en"
     };
 
-    /// <summary>Название языка на нём самом — так его узнают пользователи.</summary>
+    /// <summary>Language name in the language itself — the way users recognise it.</summary>
     public static string NativeName(this Language language) => language switch
     {
         Language.Russian => "Русский",
         Language.German => "Deutsch",
         Language.Greek => "Ελληνικά",
+        Language.Spanish => "Español",
+        Language.French => "Français",
+        Language.Italian => "Italiano",
+        Language.Kazakh => "Қазақша",
+        Language.Serbian => "Српски",
         _ => "English"
     };
 
-    /// <summary>Определяет язык по коду с запасным английским.</summary>
+    /// <summary>Resolves a language by code, falling back to English.</summary>
     public static Language FromCode(string? code) => code?.Trim().ToLowerInvariant() switch
     {
         "ru" or "ru-ru" or "ru_ru" => Language.Russian,
         "de" or "de-de" or "de_de" => Language.German,
         "el" or "el-gr" or "el_gr" => Language.Greek,
+        "es" or "es-es" or "es_es" => Language.Spanish,
+        "fr" or "fr-fr" or "fr_fr" => Language.French,
+        "it" or "it-it" or "it_it" => Language.Italian,
+        "kk" or "kk-kz" or "kk_kz" => Language.Kazakh,
+        "sr" or "sr-rs" or "sr_rs" => Language.Serbian,
         _ => Language.English
     };
 
-    /// <summary>Язык интерфейса из культуры ОС (для первого запуска).</summary>
+    /// <summary>Interface language from the OS culture (for the first start).</summary>
     public static Language DetectFromSystem() =>
         FromCode(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
         {
             "ru" => "ru",
             "de" => "de",
             "el" => "el",
+            "es" => "es",
+            "fr" => "fr",
+            "it" => "it",
+            "kk" => "kk",
+            "sr" => "sr",
             _ => "en"
         });
 }
 
 /// <summary>
-/// Каталог переводов во время выполнения. Ключом служит исходная русская строка:
-/// если перевода нет, показывается она сама, поэтому любая забытая строка остаётся читаемой.
+/// Runtime translation catalog. The key is the original Russian string:
+/// when a translation is missing the key itself is shown, so forgotten strings stay readable.
 /// </summary>
 public sealed class Localizer : INotifyPropertyChanged
 {
     private static readonly Lazy<Localizer> LazyInstance = new(() => new Localizer());
 
     private readonly Dictionary<Language, Dictionary<string, string>> _tables = new();
-    /// <summary>Объекты переводов, на которые привязаны окна (сильные ссылки — их немного).</summary>
+    /// <summary>Translation objects bound by windows (strong references — there are few).</summary>
     private readonly Dictionary<string, LocalizedString> _liveStrings = new(StringComparer.Ordinal);
 
     private Localizer()
@@ -83,29 +113,34 @@ public sealed class Localizer : INotifyPropertyChanged
             _tables[language] = new Dictionary<string, string>(StringComparer.Ordinal);
         }
 
-        foreach (var (ru, en, de, el) in StringCatalog.Entries)
+        foreach (var (ru, en, de, el, es, fr, it, kk, sr) in StringCatalog.Entries)
         {
             _tables[Language.Russian][ru] = ru;
             _tables[Language.English][ru] = en;
             _tables[Language.German][ru] = string.IsNullOrWhiteSpace(de) ? en : de;
             _tables[Language.Greek][ru] = string.IsNullOrWhiteSpace(el) ? en : el;
+            _tables[Language.Spanish][ru] = string.IsNullOrWhiteSpace(es) ? en : es;
+            _tables[Language.French][ru] = string.IsNullOrWhiteSpace(fr) ? en : fr;
+            _tables[Language.Italian][ru] = string.IsNullOrWhiteSpace(it) ? en : it;
+            _tables[Language.Kazakh][ru] = string.IsNullOrWhiteSpace(kk) ? en : kk;
+            _tables[Language.Serbian][ru] = string.IsNullOrWhiteSpace(sr) ? en : sr;
         }
     }
 
-    /// <summary>Глобальный экземпляр каталога.</summary>
+    /// <summary>Global catalog instance.</summary>
     public static Localizer Instance => LazyInstance.Value;
 
     public Language Language { get; private set; } = Language.English;
 
-    /// <summary>Перевод по ключу. Привязка XAML вида <c>{Binding [ключ], Source=Localizer}</c>.</summary>
+    /// <summary>Translation by key. XAML binding like <c>{Binding [key], Source=Localizer}</c>.</summary>
     public string this[string key] => Translate(key);
 
-    /// <summary>Событие смены языка (для кода, которому нужно пересобрать тексты вручную).</summary>
+    /// <summary>Language change event (for code that rebuilds texts manually).</summary>
     public event EventHandler? LanguageChanged;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>Меняет язык интерфейса и уведомляет привязки.</summary>
+    /// <summary>Changes the interface language and notifies the bindings.</summary>
     public void SetLanguage(Language language)
     {
         if (Language == language)
@@ -117,12 +152,12 @@ public sealed class Localizer : INotifyPropertyChanged
         CultureInfo.CurrentUICulture = new CultureInfo(language.Code());
         CultureInfo.CurrentCulture = new CultureInfo(language.Code());
 
-        // {"Item[]"} — стандартное уведомление об изменении индексатора;
-        // null — «перечитайте все привязки» на случай элементов без индексатора.
+        // {"Item[]"} — the standard indexer change notification;
+        // null — "re-read every binding", for elements without an indexer.
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 
-        // Обновляем все привязки {loc:Tr ...}, созданные XAML.
+        // Refresh all {loc:Tr ...} bindings created by XAML.
         foreach (var localized in _liveStrings.Values)
         {
             localized.Refresh();
@@ -131,7 +166,7 @@ public sealed class Localizer : INotifyPropertyChanged
         LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Возвращает объект перевода для привязки в XAML (по одному на ключ).</summary>
+    /// <summary>Returns a translation object for an XAML binding (one per key).</summary>
     public LocalizedString For(string key)
     {
         if (_liveStrings.TryGetValue(key, out var existing))
@@ -144,7 +179,7 @@ public sealed class Localizer : INotifyPropertyChanged
         return localized;
     }
 
-    /// <summary>Перевод строки с подстановкой аргументов.</summary>
+    /// <summary>Translates a string and substitutes the arguments.</summary>
     public string Translate(string key)
     {
         if (string.IsNullOrEmpty(key))
@@ -157,11 +192,11 @@ public sealed class Localizer : INotifyPropertyChanged
             return text;
         }
 
-        // Запасной вариант: английский, затем сам ключ (русский текст).
+        // Fallback: English, then the key itself (Russian text).
         return _tables[Language.English].TryGetValue(key, out var english) ? english : key;
     }
 
-    /// <summary>Перевод с форматированием: строка-шаблон с подстановкой аргументов.</summary>
+    /// <summary>Translated formatting: a template string with argument substitution.</summary>
     public string Format(string key, params object?[] arguments)
     {
         var template = Translate(key);
@@ -182,13 +217,13 @@ public sealed class Localizer : INotifyPropertyChanged
 }
 
 /// <summary>
-/// Переведённая строка как объект привязки: XAML-расширение <c>{loc:Tr 'текст'}</c> создаёт
-/// такой объект и привязывается к его свойству <see cref="Value"/>.
+/// A translated string as a binding object: the XAML extension <c>{loc:Tr 'text'}</c> creates
+/// such an object and binds to its <see cref="Value"/> property.
 /// </summary>
 /// <remarks>
-/// Индексатор напрямую использовать нельзя: в путях привязки Avalonia символы вроде «{», «}»
-/// и запятых ломают разбор. Поэтому на каждый ключ создаётся маленький объект с обычным
-/// свойством, а каталог уведомляет его о смене языка через слабые ссылки (без утечек).
+/// The indexer cannot be used directly: in Avalonia binding paths characters like {, } and
+/// commas break parsing. So a small object with an ordinary property is created per key, and
+/// the catalog notifies it about a language change through weak references (no leaks).
 /// </remarks>
 public sealed class LocalizedString : INotifyPropertyChanged
 {
@@ -200,10 +235,10 @@ public sealed class LocalizedString : INotifyPropertyChanged
         Key = key;
     }
 
-    /// <summary>Исходная русская строка-ключ.</summary>
+    /// <summary>Original Russian key string.</summary>
     public string Key { get; }
 
-    /// <summary>Текущий перевод.</summary>
+    /// <summary>Current translation.</summary>
     public string Value => _owner.Translate(Key);
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -214,16 +249,16 @@ public sealed class LocalizedString : INotifyPropertyChanged
     public override string ToString() => Value;
 }
 
-/// <summary>Короткий доступ к переводам из кода: <c>Loc.T("Добавить")</c>.</summary>
+/// <summary>Shortcut for accessing translations from code: <c>Loc.T("Добавить")</c>.</summary>
 public static class Loc
 {
     public static Localizer Current => Localizer.Instance;
 
     public static Language Language => Localizer.Instance.Language;
 
-    /// <summary>Перевод строки.</summary>
+    /// <summary>Translates a string.</summary>
     public static string T(string key) => Localizer.Instance.Translate(key);
 
-    /// <summary>Перевод строки с подстановкой аргументов.</summary>
+    /// <summary>Translates a string with argument substitution.</summary>
     public static string T(string key, params object?[] arguments) => Localizer.Instance.Format(key, arguments);
 }

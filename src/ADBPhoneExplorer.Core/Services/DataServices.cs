@@ -5,17 +5,17 @@ using ADBPhoneExplorer.Core.Models;
 
 namespace ADBPhoneExplorer.Core.Services;
 
-/// <summary>Журнал вызовов: <c>content://call_log/calls</c>.</summary>
+/// <summary>Call log: <c>content://call_log/calls</c>.</summary>
 public sealed class CallLogService : ContentRepository
 {
-    // В CallLog колонка с именем контакта называется name (CallLog.Calls.CACHED_NAME = "name").
-    // Колонки cached_name в провайдере нет — запрос с ней падает на реальных устройствах.
+    // In the call log the contact name column is called name (CallLog.Calls.CACHED_NAME = "name").
+    // There is no cached_name column in the provider — a query with it fails on real devices.
     private static readonly string[] Projection =
     {
         "_id", "number", "name", "type", "date", "duration", "new"
     };
 
-    /// <summary>Урезанная проекция на случай, если прошивка не отдаёт часть колонок.</summary>
+    /// <summary>Reduced projection for firmware that does not provide some columns.</summary>
     private static readonly string[] MinimalProjection =
     {
         "_id", "number", "type", "date", "duration"
@@ -42,7 +42,7 @@ public sealed class CallLogService : ContentRepository
         }
         catch (DeviceCommandException)
         {
-            // Прошивка не отдаёт name/new — читаем минимум.
+            // The firmware does not provide name/new — read the minimum.
             rows = await QueryAsync(
                 "content://call_log/calls",
                 MinimalProjection,
@@ -77,7 +77,7 @@ public sealed class CallLogService : ContentRepository
         millis is null or <= 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(millis.Value).ToLocalTime();
 }
 
-/// <summary>SMS-сообщения: <c>content://sms</c>.</summary>
+/// <summary>SMS messages: <c>content://sms</c>.</summary>
 public sealed class MessagesService : ContentRepository
 {
     private static readonly string[] Projection =
@@ -123,12 +123,13 @@ public sealed class MessagesService : ContentRepository
     }
 
     /// <summary>
-    /// Открывает на телефоне окно отправки SMS с заполненным номером и текстом.
+    /// Opens the SMS sending window on the phone with the number and text filled in.
     /// </summary>
     /// <remarks>
-    /// Отправлять SMS «молча» через ADB нельзя: <c>content insert</c> в <c>content://sms</c>
-    /// только сохраняет сообщение и не отправляет его. Поэтому приложение передаёт задание
-    /// системному приложению сообщений через intent — пользователь подтверждает отправку на телефоне.
+    /// Sending an SMS "silently" over ADB is not possible: <c>content insert</c> into
+    /// <c>content://sms</c> only stores the message without sending it. So the application
+    /// hands the task to the system messaging app through an intent — the user confirms sending
+    /// on the phone.
     /// </remarks>
     public async Task ComposeSmsAsync(string number, string? body = null, CancellationToken cancellationToken = default)
     {
@@ -147,7 +148,7 @@ public sealed class MessagesService : ContentRepository
         millis is null or <= 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(millis.Value).ToLocalTime();
 }
 
-/// <summary>Закладки браузера: <c>content://browser/bookmarks</c>.</summary>
+/// <summary>Browser bookmarks: <c>content://browser/bookmarks</c>.</summary>
 public sealed class BookmarksService : ContentRepository
 {
     private static readonly string[] Projection = { "_id", "title", "url", "created", "visits" };
@@ -167,7 +168,7 @@ public sealed class BookmarksService : ContentRepository
         }
         catch (DeviceCommandException)
         {
-            // На современных Android провайдер закладок часто отсутствует — это не ошибка приложения.
+            // On modern Android the bookmarks provider is often missing — that is not an app error.
             return Array.Empty<Bookmark>();
         }
 
@@ -187,7 +188,7 @@ public sealed class BookmarksService : ContentRepository
     }
 }
 
-/// <summary>События календаря: <c>content://com.android.calendar/events</c>.</summary>
+/// <summary>Calendar events: <c>content://com.android.calendar/events</c>.</summary>
 public sealed class OrganizerService : ContentRepository
 {
     private static readonly string[] Projection =
@@ -211,7 +212,7 @@ public sealed class OrganizerService : ContentRepository
         "calendar_id"
     };
 
-    /// <summary>Список календарей устройства (для выбора при создании события).</summary>
+    /// <summary>Device calendar list (for choosing when creating an event).</summary>
     public async Task<IReadOnlyList<CalendarInfo>> GetCalendarsAsync(
         CancellationToken cancellationToken = default)
     {
@@ -243,7 +244,7 @@ public sealed class OrganizerService : ContentRepository
     }
 
     /// <summary>
-    /// Создаёт событие на телефоне. Если календарь не указан, берётся первый доступный для записи.
+    /// Creates an event on the phone. When no calendar is given, the first writable one is used.
     /// </summary>
     public async Task<long> CreateEventAsync(
         string title,
@@ -303,7 +304,7 @@ public sealed class OrganizerService : ContentRepository
             return created.Value;
         }
 
-        // Прошивки вроде Samsung не печатают URI новой записи: ищем событие по значениям.
+        // Firmware like Samsung does not print the new row URI: the event is looked up by values.
         var after = await QueryAsync("content://com.android.calendar/events",
                 new[] { "_id", "title", "dtstart" }, where: "deleted=0", cancellationToken, sort: "_id DESC")
             .ConfigureAwait(false);
@@ -320,8 +321,8 @@ public sealed class OrganizerService : ContentRepository
         CancellationToken cancellationToken = default)
     {
         List<ContentRow> rows;
-        // Удалённые события остаются в таблице с deleted=1 (их вычищает синхронизация),
-        // поэтому в приложении показываем только актуальные.
+        // Deleted events stay in the table with deleted=1 (cleaned up by sync),
+        // so only the actual events are shown in the application.
         try
         {
             rows = await QueryAsync("content://com.android.calendar/events", EventProjectionWithCalendar,

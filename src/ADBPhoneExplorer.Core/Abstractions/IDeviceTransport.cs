@@ -3,63 +3,63 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Abstractions;
 
-/// <summary>Как приложение общается с телефоном.</summary>
+/// <summary>How the application talks to the phone.</summary>
 public enum ConnectionKind
 {
-    /// <summary>USB-подключение через ADB-сервер (порт 5037).</summary>
+    /// <summary>USB connection through the ADB server (port 5037).</summary>
     Usb,
 
     /// <summary>ADB over Wi-Fi (<c>adb tcpip</c> / <c>adb connect host:port</c>).</summary>
     TcpIp,
 
-    /// <summary>Встроенный симулятор телефона — работает без реального устройства.</summary>
+    /// <summary>Built-in phone simulator — works without a real device.</summary>
     Demo
 }
 
 /// <summary>
-/// Транспорт, умеющий выполнять shell-команды на Android-устройстве.
-/// Реализации: <c>AdbShellTransport</c> (AdvancedSharpAdbClient) и <c>SimulatedShellTransport</c> (демо-режим).
+/// Transport able to execute shell commands on an Android device.
+/// Implementations: <c>AdbShellTransport</c> (AdvancedSharpAdbClient) and <c>SimulatedShellTransport</c> (demo mode).
 /// </summary>
 public interface IDeviceTransport : IAsyncDisposable
 {
-    /// <summary>Человекочитаемое имя устройства, например "Samsung Galaxy S12".</summary>
+    /// <summary>Human-readable device name, e.g. "Samsung Galaxy S12".</summary>
     string DisplayName { get; }
 
-    /// <summary>Тип соединения (USB / Wi-Fi / демо).</summary>
+    /// <summary>Connection kind (USB / Wi-Fi / demo).</summary>
     ConnectionKind Kind { get; }
 
-    /// <summary>Подключено ли устройство прямо сейчас.</summary>
+    /// <summary>Whether the device is connected right now.</summary>
     bool IsConnected { get; }
 
-    /// <summary>Вызывается, когда связь с устройством потеряна.</summary>
+    /// <summary>Raised when the connection to the device is lost.</summary>
     event EventHandler<string>? ConnectionLost;
 
-    /// <summary>Устанавливает соединение. Возвращает <c>true</c> при успехе.</summary>
+    /// <summary>Establishes the connection. Returns <c>true</c> on success.</summary>
     Task<bool> ConnectAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Разрывает соединение.</summary>
+    /// <summary>Closes the connection.</summary>
     Task DisconnectAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Выполняет shell-команду на устройстве и возвращает результат.</summary>
+    /// <summary>Executes a shell command on the device and returns the result.</summary>
     Task<ShellResult> ExecuteAsync(string command, CancellationToken cancellationToken = default);
 
-    /// <summary>Копирует локальный файл на устройство (adb push).</summary>
+    /// <summary>Copies a local file to the device (adb push).</summary>
     Task PushFileAsync(string localPath, string remotePath, CancellationToken cancellationToken = default);
 
-    /// <summary>Копирует файл с устройства на компьютер (adb pull).</summary>
+    /// <summary>Copies a file from the device to the computer (adb pull).</summary>
     Task PullFileAsync(string remotePath, string localPath, CancellationToken cancellationToken = default);
 
-    /// <summary>Список элементов каталога на устройстве (для обозревателя файлов).</summary>
+    /// <summary>List of directory entries on the device (for the file browser).</summary>
     Task<IReadOnlyList<RemoteFileEntry>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default);
 
-    /// <summary>Удаляет файл или каталог на устройстве.</summary>
+    /// <summary>Deletes a file or directory on the device.</summary>
     Task DeletePathAsync(string path, bool recursive, CancellationToken cancellationToken = default);
 
-    /// <summary>Создаёт каталог на устройстве.</summary>
+    /// <summary>Creates a directory on the device.</summary>
     Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Элемент файловой системы телефона.</summary>
+/// <summary>An entry of the phone's file system.</summary>
 public sealed class RemoteFileEntry
 {
     public required string Path { get; init; }
@@ -85,7 +85,7 @@ public sealed class RemoteFileEntry
     };
 }
 
-/// <summary>Результат выполнения shell-команды на устройстве.</summary>
+/// <summary>Result of a shell command on the device.</summary>
 public sealed class ShellResult
 {
     private static readonly string[] ErrorMarkers =
@@ -119,19 +119,19 @@ public sealed class ShellResult
         Error = error ?? string.Empty;
     }
 
-    /// <summary>Команда, которая выполнялась (полезно для журнала).</summary>
+    /// <summary>The command that was executed (useful for the log).</summary>
     public string Command { get; }
 
-    /// <summary>stdout команды (для adb shell stderr объединён с stdout).</summary>
+    /// <summary>Command stdout (for adb shell stderr is merged into stdout).</summary>
     public string Output { get; }
 
-    /// <summary>stderr, если транспорт его разделяет.</summary>
+    /// <summary>stderr, if the transport keeps it separate.</summary>
     public string Error { get; }
 
-    /// <summary>Код возврата, если он известен транспорту.</summary>
+    /// <summary>Exit code, when known to the transport.</summary>
     public int? ExitCode { get; }
 
-    /// <summary>Исполнилась ли команда успешно. При неизвестном коде возврата используется эвристика по тексту.</summary>
+    /// <summary>Whether the command succeeded. With an unknown exit code a text heuristic is used.</summary>
     public bool Success
     {
         get
@@ -148,13 +148,13 @@ public sealed class ShellResult
 
             if (string.IsNullOrWhiteSpace(Output))
             {
-                // Пустой вывод при неизвестном коде возврата: для content-команд это нормально
-                // только для update/delete, где печатается "Updated: 0"/"Deleted: 0" — то есть не пусто.
+                // Empty output with an unknown exit code: for content commands this is normal
+                // only for update/delete, which print "Updated: 0"/"Deleted: 0" — i.e. not empty.
                 return ExitCode is 0;
             }
 
-            // ВАЖНО: утилита content на части прошивок (Samsung) печатает "[ERROR] …"
-            // и «usage: …», но возвращает код 0. Поэтому текст проверяем всегда.
+            // IMPORTANT: on some firmware (Samsung) the content tool prints "[ERROR] …"
+            // and "usage: …" while returning exit code 0. That is why the text is always checked.
             if (LooksLikeFatalToolError(Output))
             {
                 return false;
@@ -170,8 +170,8 @@ public sealed class ShellResult
     }
 
     /// <summary>
-    /// Явные признаки того, что утилита на телефоне отказалась выполнять команду,
-    /// даже если код возврата нулевой.
+    /// Explicit signs that the phone-side tool refused to execute the command
+    /// even though the exit code is zero.
     /// </summary>
     public static bool LooksLikeFatalToolError(string text)
     {
@@ -201,7 +201,7 @@ public sealed class ShellResult
         return false;
     }
 
-    /// <summary>Строки вывода без пустых и без учёта CR.</summary>
+    /// <summary>Output lines without empty ones and without CR.</summary>
     public IReadOnlyList<string> Lines =>
         Output.Replace("\r\n", "\n").Replace('\r', '\n')
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -209,13 +209,13 @@ public sealed class ShellResult
 
     public string Trimmed => Output.Trim();
 
-    /// <summary>Создаёт неуспешный результат с описанием проблемы.</summary>
+    /// <summary>Creates a failed result with a problem description.</summary>
     public static ShellResult Failure(string command, string message) =>
         new(command, string.Empty, 1, message);
 
     /// <summary>
-    /// true, если текст вывода содержит типовые маркеры ошибок Android.
-    /// Эвристика нужна потому, что "legacy" shell-протокол ADB не возвращает код выхода.
+    /// true when the output contains typical Android error markers.
+    /// The heuristic exists because the "legacy" ADB shell protocol does not return an exit code.
     /// </summary>
     public static bool LooksLikeError(string text)
     {
@@ -249,7 +249,7 @@ public sealed class ShellResult
         return false;
     }
 
-    /// <summary>Бросает исключение, если команда завершилась неуспешно.</summary>
+    /// <summary>Throws when the command did not succeed.</summary>
     public ShellResult ThrowIfFailed()
     {
         if (Success)
@@ -270,7 +270,7 @@ public sealed class ShellResult
         $"`{Command}` → exit={ExitCode?.ToString() ?? "?"}{(Success ? string.Empty : " (FAILED)")}";
 }
 
-/// <summary>Ошибка выполнения команды на устройстве.</summary>
+/// <summary>A command failed on the device.</summary>
 public class DeviceCommandException : Exception
 {
     public DeviceCommandException(string command, int? exitCode, string details)
@@ -295,7 +295,7 @@ public class DeviceCommandException : Exception
                 exitCode?.ToString() ?? "?", command) + Environment.NewLine + details;
 }
 
-/// <summary>Часть полей не удалось сохранить, остальные записаны.</summary>
+/// <summary>Some fields could not be saved while the rest were written.</summary>
 public class ContactSaveException : Exception
 {
     public ContactSaveException(string message, IReadOnlyList<string> failures)
@@ -304,11 +304,11 @@ public class ContactSaveException : Exception
         Failures = failures;
     }
 
-    /// <summary>Описания полей, которые не сохранились.</summary>
+    /// <summary>Descriptions of the fields that were not saved.</summary>
     public IReadOnlyList<string> Failures { get; }
 }
 
-/// <summary>Соединение с устройством потеряно.</summary>
+/// <summary>The connection to the device is lost.</summary>
 public class DeviceConnectionException : Exception
 {
     public DeviceConnectionException(string message)

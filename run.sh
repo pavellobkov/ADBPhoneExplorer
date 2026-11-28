@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Запуск приложения ADB Phone Explorer.
+# Runs the ADB Phone Explorer application.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -7,10 +7,10 @@ cd "$(dirname "$0")"
 DOTNET="$(scripts/pick-dotnet.sh)"
 APP="src/ADBPhoneExplorer.App/bin/Release/net8.0/ADBPhoneExplorer.dll"
 
-# Приложение собирается под .NET 8, но благодаря RollForward=LatestMajor
-# запускается и на .NET 9/10, если 8-го рантайма в системе нет.
+# The application targets .NET 8, but thanks to RollForward=LatestMajor it
+# also runs on .NET 9/10 when no 8th runtime is installed.
 if [ ! -f "$APP" ]; then
-  echo "Сборка не найдена — собираю (./build.sh)…"
+  echo "Build not found — building (./build.sh)…"
   ./build.sh
 fi
 

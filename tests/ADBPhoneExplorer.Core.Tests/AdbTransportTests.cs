@@ -6,11 +6,11 @@ using Xunit;
 namespace ADBPhoneExplorer.Core.Tests;
 
 /// <summary>
-/// Тесты работы с настоящим ADB-сервером. Устройство не требуется:
-/// проверяется поиск adb, определение версии и корректная ошибка при отсутствии телефона.
-/// Если adb в системе отсутствует, тесты помечаются как пропущенные (фактически просто не проверяют).
+/// Tests of working with a real ADB server. No device is required:
+/// they check adb discovery, version detection and a proper error when no phone is present.
+/// If adb is not installed on the system, the tests are marked as skipped (in effect they simply do not check anything).
 /// </summary>
-/// <summary>Помощник: временно переключает язык интерфейса в тесте.</summary>
+/// <summary>Helper: temporarily switches the UI language inside a test.</summary>
 internal static class GlobalLanguageSettings
 {
     public static (ADBPhoneExplorer.Core.Localization.Language Previous, Action Restore) Russian()
@@ -76,7 +76,7 @@ public class AdbTransportTests
         var devices = await AdbShellTransport.ListDevicesAsync();
         if (devices.Count > 0)
         {
-            // В системе есть подключённое устройство — тогда проверяем успешное подключение.
+            // There is a connected device on the system — so check that the connection succeeds.
             var connected = await transport.ConnectAsync();
             Assert.True(connected);
             Assert.NotEqual("Android", transport.DisplayName);
@@ -109,7 +109,7 @@ public class AdbTransportTests
 
         if ((await AdbShellTransport.ListDevicesAsync()).Count > 0)
         {
-            return; // на машине есть телефон — сценарий «нет соединения» не воспроизводится
+            return; // there is a phone on this machine — the «no connection» scenario cannot be reproduced
         }
 
         var transport = new AdbShellTransport(new ConnectionSettings { Mode = ConnectionMode.Usb });

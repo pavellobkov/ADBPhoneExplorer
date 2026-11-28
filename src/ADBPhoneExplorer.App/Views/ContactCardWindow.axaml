@@ -12,11 +12,19 @@
 
   <DockPanel Margin="18">
 
-    <!-- Кнопки -->
-    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
-      <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="11" TextWrapping="Wrap"
-                 VerticalAlignment="Center" MaxWidth="260" />
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+    <!-- Buttons -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="link" Content="{loc:Tr 'Копировать ФИО'}" Command="{Binding CopyNameCommand}"
+                IsVisible="{Binding !IsEditing}"
+                ToolTip.Tip="{loc:Tr 'Скопировать имя контакта в буфер обмена'}" />
+        <Button Classes="link" Content="{loc:Tr 'Копировать данные'}" Command="{Binding CopyAllDataCommand}"
+                IsVisible="{Binding !IsEditing}"
+                ToolTip.Tip="{loc:Tr 'Скопировать все данные контакта (поля разделены двумя переносами строки)'}" />
+      </StackPanel>
+      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="muted" FontSize="11" TextWrapping="Wrap"
+                 VerticalAlignment="Center" MaxWidth="240" Margin="10,0,10,0" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
         <Button Content="{loc:Tr 'Написать SMS'}" Command="{Binding SendSmsCommand}"
                 IsVisible="{Binding !IsEditing}" IsEnabled="{Binding HasPhones}" />
         <Button Content="{loc:Tr 'Редактировать'}" Classes="primary" Command="{Binding EditCommand}"
@@ -33,7 +41,7 @@
     <ScrollViewer IsVisible="{Binding !IsEditing}">
       <StackPanel Spacing="14">
 
-        <!-- Шапка карточки -->
+        <!-- Card header -->
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
           <Panel Width="86" Height="86" VerticalAlignment="Top">
             <Border Background="{DynamicResource SkinSelectionBrush}" CornerRadius="43">
@@ -75,7 +83,7 @@
 
         <Border Classes="divider" />
 
-        <!-- Телефоны -->
+        <!-- Phone numbers -->
         <StackPanel Spacing="6" IsVisible="{Binding HasPhones}">
           <TextBlock Text="{loc:Tr 'ТЕЛЕФОНЫ'}" Classes="section" />
           <ItemsControl ItemsSource="{Binding Phones}">
@@ -109,7 +117,7 @@
           </ItemsControl>
         </StackPanel>
 
-        <!-- Адреса -->
+        <!-- Addresses -->
         <StackPanel Spacing="6" IsVisible="{Binding HasAddresses}">
           <TextBlock Text="{loc:Tr 'АДРЕСА'}" Classes="section" />
           <ItemsControl ItemsSource="{Binding Addresses}">
@@ -126,7 +134,7 @@
           </ItemsControl>
         </StackPanel>
 
-        <!-- Мессенджеры -->
+        <!-- Messengers -->
         <StackPanel Spacing="6" IsVisible="{Binding HasIms}">
           <TextBlock Text="{loc:Tr 'МГНОВЕННЫЕ СООБЩЕНИЯ'}" Classes="section" />
           <ItemsControl ItemsSource="{Binding Ims}">
@@ -143,7 +151,7 @@
           </ItemsControl>
         </StackPanel>
 
-        <!-- Прочее -->
+        <!-- Other -->
         <Border Classes="card" IsVisible="{Binding HasNote}">
           <StackPanel Spacing="4">
             <TextBlock Text="{loc:Tr 'Заметки'}" Classes="section" />
@@ -174,7 +182,6 @@
                     ToolTip.Tip="{loc:Tr 'Скопировать все данные контакта (поля разделены двумя переносами строки)'}" />
             <Button Classes="link" Content="{loc:Tr 'Сохранить фото в файл'}" Command="{Binding SavePhotoCommand}"
                     IsEnabled="{Binding HasPhoto}" />
-            <Button Classes="link" Content="{loc:Tr 'Задать фото из файла…'}" Command="{Binding ImportPhotoCommand}" />
           </StackPanel>
           <TextBlock Text="{Binding PhotoStatus}" Classes="muted" FontSize="11" TextWrapping="Wrap"
                      IsVisible="{Binding PhotoStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -182,7 +189,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <!-- Редактирование прямо в карточке (та же форма, что и в окне «Изменить контакт») -->
+    <!-- Editing right in the card (the same form as in the "Edit contact" window) -->
     <Panel IsVisible="{Binding IsEditing}" Margin="0,4,0,0">
       <views:ContactEditorView DataContext="{Binding Editor}" />
     </Panel>

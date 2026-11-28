@@ -5,7 +5,7 @@ using Avalonia.Media.Imaging;
 
 namespace ADBPhoneExplorer.App.Services;
 
-/// <summary>Иконки приложения — те же, что в области уведомлений (символ телефона).</summary>
+/// <summary>Application icons — the same as in the notification area (a phone symbol).</summary>
 public static class AppIcons
 {
     private static readonly Geometry PhoneGeometry = Geometry.Parse(
@@ -14,17 +14,17 @@ public static class AppIcons
     private static WindowIcon? _colored;
     private static WindowIcon? _gray;
 
-    /// <summary>Цветной значок приложения (как в трее при подключённом телефоне).</summary>
+    /// <summary>Colored application icon (as in the tray when a phone is connected).</summary>
     public static WindowIcon Colored => _colored ??= Create(
         Color.FromRgb(0x6B, 0xAF, 0x32),
         Colors.White);
 
-    /// <summary>Серый значок (демо-режим, нет связи).</summary>
+    /// <summary>Grey icon (demo mode, no connection).</summary>
     public static WindowIcon Gray => _gray ??= Create(
         Color.FromRgb(0x8A, 0x8A, 0x8A),
         Colors.White);
 
-    /// <summary>Значок с акцентным цветом скина.</summary>
+    /// <summary>Icon with the skin's accent color.</summary>
     public static WindowIcon FromAccent(string accentHex) =>
         Create(Color.Parse(accentHex), Colors.White);
 

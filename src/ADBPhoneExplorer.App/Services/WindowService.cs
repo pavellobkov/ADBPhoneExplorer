@@ -6,7 +6,7 @@ using ADBPhoneExplorer.Core.Models;
 
 namespace ADBPhoneExplorer.App.Services;
 
-/// <summary>Открытие дочерних окон. Реализация <see cref="IWindowService"/> для Avalonia.</summary>
+/// <summary>Opening child windows. The <see cref="IWindowService"/> implementation for Avalonia.</summary>
 public sealed class WindowService : IWindowService
 {
     private readonly AppServices _services;
@@ -23,7 +23,7 @@ public sealed class WindowService : IWindowService
         var session = _services.Session;
         var viewModel = new ContactEditorViewModel(_services, contact, isNew);
 
-        // Группы и учётные записи нужны для выпадающих списков.
+        // Groups and accounts are needed for the drop-down lists.
         if (session.Contacts is not null)
         {
             try

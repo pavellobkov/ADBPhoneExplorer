@@ -8,10 +8,10 @@ using ADBPhoneExplorer.Core.Services;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Пункт «быстрого перехода» в обозревателе файлов.</summary>
+/// <summary>A "quick jump" item in the file browser.</summary>
 public sealed record FileShortcut(string Path, string Title);
 
-/// <summary>Модель представления обозревателя файлов телефона (аналог MPE «File browser»).</summary>
+/// <summary>The view model of the phone file browser (the MPE "File browser" equivalent).</summary>
 public sealed partial class FileBrowserViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -27,6 +27,8 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
     public ObservableCollection<RemoteFileEntry> Entries { get; } = new();
 
     public ObservableCollection<FileShortcut> Shortcuts { get; }
+
+    private bool _storageShortcutsLoaded;
 
     public event EventHandler? CloseRequested;
 
@@ -44,7 +46,7 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
 
     public bool IsConnected => _services.Session.Files is not null;
 
-    /// <summary>Загружает каталог.</summary>
+    /// <summary>Loads the directory.</summary>
     [RelayCommand]
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -55,6 +57,8 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
             Entries.Clear();
             return;
         }
+
+        await EnsureStorageShortcutsAsync(files, cancellationToken).ConfigureAwait(true);
 
         IsBusy = true;
         try
@@ -80,7 +84,49 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Переход в каталог.</summary>
+    /// <summary>Adds the storage sections to the quick jump, including the SD card (if present).</summary>
+    private async Task EnsureStorageShortcutsAsync(
+        FileBrowserService files,
+        CancellationToken cancellationToken)
+    {
+        if (_storageShortcutsLoaded)
+        {
+            return;
+        }
+
+        _storageShortcutsLoaded = true;
+
+        try
+        {
+            var storage = await files.ListAsync("/storage", cancellationToken).ConfigureAwait(true);
+            foreach (var entry in storage.Where(entry => entry.IsDirectory))
+            {
+                if (entry.Name is "emulated" or "self")
+                {
+                    continue;
+                }
+
+                if (Shortcuts.Any(item => item.Path == entry.Path))
+                {
+                    continue;
+                }
+
+                // Removable media: the label usually equals the card's serial number.
+                Shortcuts.Add(new FileShortcut(entry.Path, Loc.T("Карта памяти ({0})", entry.Name)));
+            }
+
+            if (Shortcuts.All(item => item.Path != "/storage/emulated/0"))
+            {
+                Shortcuts.Add(new FileShortcut("/storage/emulated/0", "Internal storage (0)"));
+            }
+        }
+        catch (Exception)
+        {
+            // The firmware may not allow reading /storage — then the standard shortcuts remain.
+        }
+    }
+
+    /// <summary>Navigate into a directory.</summary>
     [RelayCommand]
     public async Task NavigateAsync(string? path)
     {
@@ -121,7 +167,7 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Скачивает выбранный файл на компьютер.</summary>
+    /// <summary>Downloads the selected file to the computer.</summary>
     [RelayCommand]
     private async Task DownloadAsync()
     {
@@ -166,7 +212,7 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Загружает файл с компьютера в текущий каталог.</summary>
+    /// <summary>Uploads a file from the computer into the current directory.</summary>
     [RelayCommand]
     private async Task UploadAsync()
     {
@@ -203,7 +249,7 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Удаляет выбранный файл или папку.</summary>
+    /// <summary>Deletes the selected file or folder.</summary>
     [RelayCommand]
     private async Task DeleteAsync()
     {
@@ -239,7 +285,7 @@ public sealed partial class FileBrowserViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Создаёт папку в текущем каталоге.</summary>
+    /// <summary>Creates a folder in the current directory.</summary>
     [RelayCommand]
     private async Task CreateFolderAsync()
     {

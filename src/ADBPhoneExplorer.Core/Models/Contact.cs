@@ -3,15 +3,15 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Models;
 
-/// <summary>Телефон контакта.</summary>
+/// <summary>Contact phone number.</summary>
 public sealed class PhoneEntry
 {
-    /// <summary>Идентификатор строки в таблице <c>data</c>; 0 — запись ещё не сохранена.</summary>
+    /// <summary>Row ID in the <c>data</c> table; 0 — the record is not saved yet.</summary>
     public long DataId { get; set; }
 
     public string Number { get; set; } = string.Empty;
 
-    /// <summary>Тип из <see cref="ContactsContract.PhoneType"/>.</summary>
+    /// <summary>Type from <see cref="ContactsContract.PhoneType"/>.</summary>
     public int Type { get; set; } = ContactsContract.PhoneType.Mobile;
 
     public string? Label { get; set; }
@@ -21,7 +21,7 @@ public sealed class PhoneEntry
     public PhoneEntry Clone() => new() { DataId = DataId, Number = Number, Type = Type, Label = Label };
 }
 
-/// <summary>Адрес электронной почты.</summary>
+/// <summary>E-mail address.</summary>
 public sealed class EmailEntry
 {
     public long DataId { get; set; }
@@ -37,7 +37,7 @@ public sealed class EmailEntry
     public EmailEntry Clone() => new() { DataId = DataId, Address = Address, Type = Type, Label = Label };
 }
 
-/// <summary>Почтовый адрес.</summary>
+/// <summary>Postal address.</summary>
 public sealed class PostalEntry
 {
     public long DataId { get; set; }
@@ -81,7 +81,7 @@ public sealed class PostalEntry
     };
 }
 
-/// <summary>Аккаунт мессенджера.</summary>
+/// <summary>Messenger account.</summary>
 public sealed class ImEntry
 {
     public long DataId { get; set; }
@@ -106,7 +106,7 @@ public sealed class ImEntry
     };
 }
 
-/// <summary>Группа контактов.</summary>
+/// <summary>Contact group.</summary>
 public sealed class ContactGroup
 {
     public long Id { get; set; }
@@ -124,7 +124,7 @@ public sealed class ContactGroup
     public override string ToString() => Title;
 }
 
-/// <summary>Учётная запись, в которую пишется новый контакт (Google, локальная, WhatsApp…).</summary>
+/// <summary>Account that a new contact is written to (Google, local, WhatsApp…).</summary>
 public sealed record ContactAccount(string? Name, string? Type)
 {
     public bool IsLocal =>
@@ -161,14 +161,14 @@ public sealed record ContactAccount(string? Name, string? Type)
 }
 
 /// <summary>
-/// Контакт Android. Соответствует одной строке таблицы <c>raw_contacts</c> и связанным строкам <c>data</c>.
+/// Android contact. Corresponds to one row of the <c>raw_contacts</c> table and the related <c>data</c> rows.
 /// </summary>
 public sealed class Contact
 {
-    /// <summary>_id в таблице raw_contacts. 0 — контакт ещё не создан на телефоне.</summary>
+    /// <summary>_id in the raw_contacts table. 0 — the contact has not been created on the phone yet.</summary>
     public long RawContactId { get; set; }
 
-    /// <summary>contact_id — идентификатор агрегированного контакта (склейка raw_contacts).</summary>
+    /// <summary>contact_id — identifier of the aggregated contact (merge of raw_contacts).</summary>
     public long? ContactId { get; set; }
 
     public string? DisplayName { get; set; }
@@ -183,7 +183,7 @@ public sealed class Contact
 
     public string? Suffix { get; set; }
 
-    /// <summary>_id строки mimetype=name в таблице data (0 — строка ещё не создана).</summary>
+    /// <summary>_id of the mimetype=name row in the data table (0 — the row has not been created yet).</summary>
     public long NameDataId { get; set; }
 
     public string? AccountName { get; set; }
@@ -206,7 +206,7 @@ public sealed class Contact
 
     public string? Department { get; set; }
 
-    /// <summary>Тип организации (data3).</summary>
+    /// <summary>Organization type (data3).</summary>
     public int OrganizationType { get; set; }
 
     public long OrganizationDataId { get; set; }
@@ -217,28 +217,28 @@ public sealed class Contact
 
     public long WebsiteDataId { get; set; }
 
-    /// <summary>День рождения в формате <c>yyyy-MM-dd</c> (или <c>--MM-dd</c>, если год неизвестен).</summary>
+    /// <summary>Birthday in the <c>yyyy-MM-dd</c> format (or <c>--MM-dd</c> if the year is unknown).</summary>
     public string? Birthday { get; set; }
 
     public long BirthdayDataId { get; set; }
 
-    /// <summary>Идентификаторы групп, в которых состоит контакт.</summary>
+    /// <summary>IDs of the groups the contact belongs to.</summary>
     public List<long> GroupIds { get; } = new();
 
     /// <summary>
-    /// Все raw_contacts, из которых собран контакт. Android склеивает записи (например,
-    /// номер из телефона + профиль Telegram) в один контакт с общим <see cref="ContactId"/>,
-    /// поэтому в списке показывается одна строка, а редактирование идёт по основной записи.
+    /// All raw_contacts the contact was assembled from. Android merges records (for example,
+    /// a number from the phone + a Telegram profile) into one contact with a shared <see cref="ContactId"/>,
+    /// so the list shows a single row while editing goes through the primary record.
     /// </summary>
     public List<long> MergedRawContactIds { get; } = new();
 
-    /// <summary>Сколько исходных записей объединено (1 — обычный контакт).</summary>
+    /// <summary>How many source records are merged (1 — an ordinary contact).</summary>
     public int MergedCount => Math.Max(1, MergedRawContactIds.Count);
 
-    /// <summary>Контакт принадлежит стороннему приложению (Telegram, WhatsApp, Viber…).</summary>
+    /// <summary>The contact belongs to a third-party app (Telegram, WhatsApp, Viber…).</summary>
     public bool IsAppContact { get; set; }
 
-    /// <summary>Откуда контакт — для отображения в таблице.</summary>
+    /// <summary>Where the contact comes from — for display in the table.</summary>
     public string SourceDisplay =>
         Android.ContactAccountClassifier.Describe(AccountType);
 
@@ -250,7 +250,7 @@ public sealed class Contact
 
     public List<ImEntry> Ims { get; } = new();
 
-    /// <summary>Имя для отображения с учётом пустых полей.</summary>
+    /// <summary>Display name taking empty fields into account.</summary>
     public string EffectiveDisplayName
     {
         get
@@ -283,7 +283,7 @@ public sealed class Contact
         }
     }
 
-    /// <summary>Первый номер с типом «мобильный» (либо первый номер вообще) — для колонки «Mobile».</summary>
+    /// <summary>The first number of type «mobile» (or the first number at all) — for the «Mobile» column.</summary>
     public string PrimaryMobile =>
         Phones.FirstOrDefault(p => p.Type == ContactsContract.PhoneType.Mobile)?.Number
         ?? Phones.FirstOrDefault()?.Number
@@ -291,7 +291,7 @@ public sealed class Contact
 
     public string PrimaryEmail => Emails.FirstOrDefault()?.Address ?? string.Empty;
 
-    /// <summary>Второй мобильный номер (для колонки «Mobile 2»).</summary>
+    /// <summary>The second mobile number (for the «Mobile 2» column).</summary>
     public string SecondaryMobile
     {
         get
@@ -306,19 +306,19 @@ public sealed class Contact
         }
     }
 
-    /// <summary>Домашний телефон.</summary>
+    /// <summary>Home phone.</summary>
     public string HomePhone =>
         Phones.FirstOrDefault(p => p.Type is ContactsContract.PhoneType.Home or ContactsContract.PhoneType.FaxHome)?.Number
         ?? string.Empty;
 
-    /// <summary>Рабочий телефон.</summary>
+    /// <summary>Work phone.</summary>
     public string WorkPhone =>
         Phones.FirstOrDefault(p => p.Type is ContactsContract.PhoneType.Work
             or ContactsContract.PhoneType.WorkMobile
             or ContactsContract.PhoneType.CompanyMain)?.Number
         ?? string.Empty;
 
-    /// <summary>Дополнительный рабочий номер (для колонки «Work 2»).</summary>
+    /// <summary>Additional work number (for the «Work 2» column).</summary>
     public string SecondaryWorkPhone
     {
         get
@@ -330,13 +330,13 @@ public sealed class Contact
         }
     }
 
-    /// <summary>Пометка «избранный» для таблицы.</summary>
+    /// <summary>The «favorite» mark for the table.</summary>
     public string StarMark => Starred ? "★" : string.Empty;
 
-    /// <summary>Краткий список типов номеров, например «моб., дом.»</summary>
+    /// <summary>Short list of number types, for example «mob., home».</summary>
     public string PhonesSummary => string.Join(", ", Phones.Select(p => p.Number));
 
-    /// <summary>Полное имя в формате «Фамилия Имя» для сортировки.</summary>
+    /// <summary>Full name in the «Last Name First Name» format for sorting.</summary>
     public string SortName
     {
         get
@@ -350,10 +350,10 @@ public sealed class Contact
 
     public bool IsPersisted => RawContactId > 0;
 
-    /// <summary>Отображаемое имя аккаунта.</summary>
+    /// <summary>Display name of the account.</summary>
     public string AccountDisplay => new ContactAccount(AccountName, AccountType).DisplayName;
 
-    /// <summary>Глубокая копия — используется при редактировании в диалоге.</summary>
+    /// <summary>Deep copy — used when editing in the dialog.</summary>
     public Contact Clone()
     {
         var copy = new Contact

@@ -51,7 +51,7 @@
 
     <Grid ColumnDefinitions="220,Auto,*">
 
-      <!-- Быстрый доступ (как «External / Internal storage» в MPE) -->
+      <!-- Quick access (like "External / Internal storage" in MPE) -->
       <Border Classes="sidebar" CornerRadius="0">
         <StackPanel Margin="8" Spacing="4">
           <TextBlock Text="{loc:Tr 'ХРАНИЛИЩЕ'}" Classes="section" Margin="4,0,0,4" />

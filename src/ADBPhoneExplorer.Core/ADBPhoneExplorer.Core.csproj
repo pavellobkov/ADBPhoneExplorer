@@ -9,6 +9,7 @@
     <!-- The very same library the UI uses for talking to the ADB server. -->
     <PackageReference Include="AdvancedSharpAdbClient" Version="$(AdvancedSharpAdbClientVersion)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
   </ItemGroup>
 
 </Project>

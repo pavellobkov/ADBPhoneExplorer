@@ -3,33 +3,33 @@ using System.Text;
 namespace ADBPhoneExplorer.Core.Android;
 
 /// <summary>
-/// Разбор вывода команды <c>adb shell content query</c>.
+/// Parser of the <c>adb shell content query</c> output.
 /// </summary>
 /// <remarks>
-/// Формат строки, который печатает AOSP-утилита <c>content</c>:
+/// Line format printed by the AOSP <c>content</c> tool:
 /// <code>
 /// Row: 0 _id=1, display_name=John Doe, account_type=com.google
 /// Row: 1 _id=2, display_name=NULL
 /// </code>
-/// Особенности, которые обязательно нужно учитывать:
+/// Details that must be handled:
 /// <list type="bullet">
-/// <item>разделитель значений — <c>", "</c>, но само значение тоже может содержать запятую
-/// (например «Doe, Jr.»), поэтому «наивный» Split ломается;</item>
-/// <item>NULL печатается словом <c>NULL</c>;</item>
-/// <item>многострочные значения (заметки) дают строки, которые не начинаются с <c>Row:</c>;</item>
-/// <item>CRLF в конце строк (shell на устройстве — pty).</item>
+/// <item>the separator is <c>", "</c>, but a value itself may contain a comma
+/// (e.g. "Doe, Jr."), so a naive Split breaks;</item>
+/// <item>NULL is printed as the word <c>NULL</c>;</item>
+/// <item>multiline values (notes) produce lines that do not start with <c>Row:</c>;</item>
+/// <item>CRLF at the end of lines (the device shell is a pty).</item>
 /// </list>
 /// </remarks>
 public static class ContentQueryParser
 {
     private const string RowPrefix = "Row:";
 
-    /// <summary>Разбирает вывод <c>content query</c> без знания projection (ключи угадываются по тексту).</summary>
+    /// <summary>Parses <c>content query</c> output without a known projection (keys are detected from text).</summary>
     public static List<ContentRow> Parse(string output) => Parse(output, null);
 
     /// <summary>
-    /// Разбирает вывод <c>content query</c>. Если передано <paramref name="projection"/>,
-    /// разбор идёт по известным именам колонок и получается точным даже для значений с запятыми.
+    /// Parses <c>content query</c> output. When <paramref name="projection"/> is given the
+    /// parser uses the known column names and is exact even for values with commas.
     /// </summary>
     public static List<ContentRow> Parse(string? output, IReadOnlyList<string>? projection)
     {
@@ -39,13 +39,13 @@ public static class ContentQueryParser
             return rows;
         }
 
-        // ВАЖНО: утилита content печатает значение «как есть», поэтому значение с переводом
-        // строки (адрес, заметка) разрывает строку вывода. При этом остаток колонок
-        // оказывается на следующих физических строках:
+        // IMPORTANT: the content tool prints values as-is, so a value with a newline
+        // (address, note) breaks the output line. The remaining columns then appear on the
+        // following physical lines:
         //   Row: 3 _id=690231, ..., data1=Nicou Pattichi 3071
         //   Limassol
         //   Σλοβακια, data2=2, data3=NULL
-        // Поэтому сначала собираем «тело» строки из всех физических строк до следующего Row:.
+        // So the row body is first collected from all physical lines up to the next Row:.
         var bodies = new List<string>();
         var buffer = new StringBuilder();
 
@@ -65,7 +65,7 @@ public static class ContentQueryParser
 
             if (buffer.Length == 0)
             {
-                // Строки до первого Row: — предупреждения или мусор, пропускаем.
+                // Lines before the first Row: are warnings or noise — skip them.
                 continue;
             }
 
@@ -95,7 +95,7 @@ public static class ContentQueryParser
         return rows;
     }
 
-    /// <summary>Находит «тело» строки после "Row: N ".</summary>
+    /// <summary>Finds the row body after "Row: N ".</summary>
     private static string ExtractRowBody(string line)
     {
         var trimmed = line.TrimStart();
@@ -105,7 +105,7 @@ public static class ContentQueryParser
             return string.Empty;
         }
 
-        // Пропускаем номер строки: "Row: 0 " → остаток.
+        // Skip the row number: "Row: 0 " → the rest.
         var rest = trimmed[(index + 1)..].TrimStart();
         var spaceIndex = rest.IndexOf(' ');
         if (spaceIndex < 0)
@@ -113,7 +113,7 @@ public static class ContentQueryParser
             return rest;
         }
 
-        // Если после номера идёт сразу "key=value" — отделяем номер.
+        // If "key=value" follows the number directly — split the number off.
         var beforeSpace = rest[..spaceIndex];
         if (beforeSpace.All(char.IsDigit))
         {
@@ -139,8 +139,8 @@ public static class ContentQueryParser
                 var found = body.IndexOf(prefix, position, StringComparison.Ordinal);
                 if (found < 0)
                 {
-                    // Колонки нет в выводе провайдера: фиксируем null и продолжаем,
-                    // чтобы у строки были все ключи projection.
+                    // The column is missing from the provider output: record null and continue,
+                    // so that the row has every projection key.
                     row[key] = null;
                     continue;
                 }
@@ -173,7 +173,7 @@ public static class ContentQueryParser
         }
     }
 
-    /// <summary>Ищет позицию, с которой начинается одна из оставшихся колонок ("key="), отделённая «, ».</summary>
+    /// <summary>Finds the position where one of the remaining columns ("key=") starts after "<c>, </c>".</summary>
     private static int FindNextColumn(string body, int from, IReadOnlyList<string> projection, int fromColumnIndex)
     {
         var best = -1;
@@ -184,7 +184,7 @@ public static class ContentQueryParser
             if (found >= 0 && (best < 0 || found < best))
             {
                 best = found;
-                break; // колонки идут по порядку projection — первое совпадение и есть нужное
+                break; // columns follow the projection order — the first match is the one
             }
         }
 
@@ -192,9 +192,9 @@ public static class ContentQueryParser
     }
 
     /// <summary>
-    /// Разбор строки без знания projection: ключом считается токен вида <c>name=</c>,
-    /// который стоит либо в начале строки, либо сразу после разделителя «, ».
-    /// Все остальные запятые принадлежат значению.
+    /// Parses a row without a known projection: a key is a token like <c>name=</c> placed either
+    /// at the start of the line or right after the "<c>, </c>" separator.
+    /// All other commas belong to the value.
     /// </summary>
     private static void ParseAuto(string body, ContentRow row)
     {
@@ -203,7 +203,7 @@ public static class ContentQueryParser
         {
             if (position > 0)
             {
-                // Пропускаем разделитель «, » перед следующим ключом.
+                // Skip the "<c>, </c>" separator before the next key.
                 if (position + 1 < body.Length && body[position] == ',' && body[position + 1] == ' ')
                 {
                     position += 2;
@@ -223,8 +223,8 @@ public static class ContentQueryParser
             var key = body[position..eq];
             if (!IsKeyLike(key))
             {
-                // Это не имя колонки — значит запятая была частью значения;
-                // продолжаем поиск следующего «, ключ=» в остатке строки.
+                // Not a column name — so the comma was part of the value;
+                // keep looking for the next ", key=" in the rest of the line.
                 var next = FindNextAutoKey(body, eq);
                 if (next < 0)
                 {
@@ -302,7 +302,7 @@ public static class ContentQueryParser
     private static string? Decode(string raw)
     {
         var value = raw;
-        // "значение" может заканчиваться на ", " перед отрезанным следующим ключом — уже учтено.
+        // The "value" may end with ", " before the cut next key — already handled.
         if (value.EndsWith(", ", StringComparison.Ordinal) && value.Length > 2)
         {
             value = value[..^2];
@@ -316,12 +316,12 @@ public static class ContentQueryParser
         return value;
     }
 
-    /// <summary>Декодирует строку вывода adb shell (внутри pty переводы строк могут быть с CR).</summary>
+    /// <summary>Decodes an adb shell output line (inside a pty newlines may carry CR).</summary>
     public static string Normalize(string text) =>
         text.Replace("\r\n", "\n").Replace('\r', ' ').Trim();
 }
 
-/// <summary>Одна строка результата <c>content query</c> — набор «колонка → значение».</summary>
+/// <summary>One <c>content query</c> result row — a set of column → value pairs.</summary>
 public sealed class ContentRow : Dictionary<string, string?>
 {
     public ContentRow()
@@ -353,7 +353,7 @@ public sealed class ContentRow : Dictionary<string, string?>
 
     public bool GetBool(string key) => GetInt(key) is > 0;
 
-    /// <summary>Диагностический дамп строки.</summary>
+    /// <summary>Diagnostic dump of the row.</summary>
     public string Debug()
     {
         var sb = new StringBuilder();

@@ -7,8 +7,8 @@ using ADBPhoneExplorer.Core.Services;
 namespace ADBPhoneExplorer.App.Services;
 
 /// <summary>
-/// Следит за входящими звонками и сообщениями и показывает уведомления:
-/// всплывающее окно в правом нижнем углу и красный значок в трее.
+/// Watches incoming calls and messages and shows notifications:
+/// a pop-up window in the bottom-right corner and a red tray icon.
 /// </summary>
 public sealed class NotificationService : IDisposable
 {
@@ -20,24 +20,25 @@ public sealed class NotificationService : IDisposable
     private CallStateSnapshot? _lastCallState;
     private NotificationWindow? _callWindow;
     private string? _shownRingingNumber;
+    private bool _alertFromCall;
 
     public NotificationService(AppServices services)
     {
         _services = services;
     }
 
-    /// <summary>Последнее уведомление (для журнала и тестов).</summary>
+    /// <summary>The last notification (for the log and tests).</summary>
     public string? LastNotification { get; private set; }
 
-    /// <summary>Уведомление показано (в трее горит красный значок).</summary>
+    /// <summary>A notification is shown (a red icon glows in the tray).</summary>
     public bool IsAlertActive { get; private set; }
 
     public event EventHandler<string>? NotificationShown;
 
-    /// <summary>Подключает значок трея (чтобы подсвечивать его красным).</summary>
+    /// <summary>Connects the tray icon (so that it can be highlighted in red).</summary>
     public void AttachTrayIcon(TrayIconService trayIcon) => _trayIcon = trayIcon;
 
-    /// <summary>Запускает опрос входящих событий.</summary>
+    /// <summary>Starts polling for incoming events.</summary>
     public void Start()
     {
         if (!_services.Settings.Behaviour.ShowNotifications)
@@ -55,7 +56,7 @@ public sealed class NotificationService : IDisposable
         _alertResetTimer.Tick += OnAlertReset;
     }
 
-    /// <summary>Останавливает опрос (например, при отключении телефона).</summary>
+    /// <summary>Stops polling (for example, when the phone is disconnected).</summary>
     public void Stop() => _timer?.Stop();
 
     private void OnAlertReset(object? sender, EventArgs e)
@@ -92,13 +93,13 @@ public sealed class NotificationService : IDisposable
         _isPolling = true;
         try
         {
-            // 1. Реальное состояние звонка: пока телефон звонит, показываем окно с кнопками.
+            // 1. Real call state: while the phone is ringing, show the window with buttons.
             await PollCallStateAsync().ConfigureAwait(true);
 
             var (calls, messages) = await monitor.PollAsync().ConfigureAwait(true);
 
-            // В журнале появилась запись о входящем звонке — он уже завершился
-            // (звонящий сбросил или разговор закончился), поэтому без кнопок управления.
+            // The log has an entry about an incoming call — it has already ended
+            // (the caller hung up or the conversation ended), so no control buttons.
             foreach (var call in calls)
             {
                 var who = string.IsNullOrWhiteSpace(call.Name) ? call.Number ?? "?" : call.Name;
@@ -109,7 +110,7 @@ public sealed class NotificationService : IDisposable
                 NotificationShown?.Invoke(this, LastNotification);
             }
 
-            // Новое сообщение: всплывающее окно + текст в подсказке значка трея.
+            // New message: a pop-up window + the text in the tray icon tooltip.
             foreach (var message in messages)
             {
                 Show(NotificationWindow.ForSms(message.Address, message.Body));
@@ -120,7 +121,7 @@ public sealed class NotificationService : IDisposable
         }
         catch (Exception)
         {
-            // Опрос — фон: ошибки не должны мешать работе приложения.
+            // Polling runs in the background: errors must not disturb the application.
         }
         finally
         {
@@ -129,8 +130,8 @@ public sealed class NotificationService : IDisposable
     }
 
     /// <summary>
-    /// Опрашивает состояние звонка. Пока телефон звонит — открыто окно «Взять трубку / Повесить трубку»,
-    /// звонок завершился — окно закрывается само.
+    /// Polls the call state. While the phone is ringing, the "Answer / Hang up" window is open;
+    /// when the call ends, the window closes by itself.
     /// </summary>
     private async Task PollCallStateAsync()
     {
@@ -151,7 +152,7 @@ public sealed class NotificationService : IDisposable
 
         if (snapshot.IsRinging)
         {
-            // Один и тот же звонок не показываем повторно (пользователь мог закрыть окно).
+            // Do not show the same call twice (the user may have closed the window).
             if (string.Equals(_shownRingingNumber, snapshot.Number, StringComparison.Ordinal)
                 && _shownRingingNumber is not null)
             {
@@ -170,16 +171,24 @@ public sealed class NotificationService : IDisposable
             _callWindow.Closed += (_, _) => _callWindow = null;
 
             LastNotification = Loc.T("Входящий звонок: {0}", number ?? "?");
+            _alertFromCall = true;
             SetAlert(true, LastNotification);
             Show(_callWindow);
             NotificationShown?.Invoke(this, LastNotification);
             return;
         }
 
-        // Звонок закончился (или его приняли на телефоне) — убираем окно звонка.
+        // The call ended (or was answered on the phone) — remove the call window
+        // and immediately restore the icon to its normal color (red stayed until the reset timer expired).
         if (previous is { IsRinging: true })
         {
             CloseCallWindow();
+
+            if (_alertFromCall)
+            {
+                _alertFromCall = false;
+                SetAlert(false);
+            }
         }
 
         _shownRingingNumber = null;
@@ -193,7 +202,7 @@ public sealed class NotificationService : IDisposable
         }
         catch (Exception)
         {
-            // Окно могло уже закрыться — не мешаем опросу.
+            // The window may already be closed — do not disturb the polling.
         }
 
         _callWindow = null;
@@ -229,6 +238,12 @@ public sealed class NotificationService : IDisposable
         {
             var ok = await _services.Session.Calls.HangUpAsync().ConfigureAwait(true);
             LastNotification = ok ? Loc.T("Звонок завершён на телефоне") : Loc.T("Не удалось завершить звонок");
+
+            if (ok && _alertFromCall)
+            {
+                _alertFromCall = false;
+                SetAlert(false);
+            }
         }
         catch (Exception ex)
         {
@@ -246,11 +261,11 @@ public sealed class NotificationService : IDisposable
         }
         catch (Exception)
         {
-            // Если окно показать не удалось (headless), уведомление всё равно отмечено.
+            // If the window could not be shown (headless), the notification is still marked as shown.
         }
     }
 
-    /// <summary>Ручная проверка (используется кнопкой «Проверить уведомление» в инструментах).</summary>
+    /// <summary>Manual check (used by the "Check notification" button in the tools).</summary>
     public void ShowTest()
     {
         LastNotification = Loc.T("Проверка уведомлений");

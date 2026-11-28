@@ -10,7 +10,7 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Пункт дерева разделов настроек.</summary>
+/// <summary>An item of the settings section tree.</summary>
 public sealed partial class SettingsSection : ObservableObject
 {
     public required string Key { get; init; }
@@ -23,7 +23,7 @@ public sealed partial class SettingsSection : ObservableObject
     private bool _isSelected;
 }
 
-/// <summary>Превью скина в списке выбора.</summary>
+/// <summary>A skin preview in the selection list.</summary>
 public sealed record SkinPreview(
     string Id,
     string Name,
@@ -32,7 +32,7 @@ public sealed record SkinPreview(
     IBrush AccentBrush,
     IBrush SurfaceBrush);
 
-/// <summary>Модель представления окна настроек.</summary>
+/// <summary>The view model of the settings window.</summary>
 public sealed partial class SettingsViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -44,6 +44,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
     {
         _services = services;
         _original = services.Settings.Clone();
+
+        var settingsFolder = System.IO.Path.GetDirectoryName(_services.SettingsStore.FilePath);
+        SettingsFolder = string.IsNullOrEmpty(settingsFolder)
+            ? _services.SettingsStore.FilePath
+            : Loc.T("Каталог настроек: {0}", settingsFolder);
         _originalSkinId = _original.Appearance.SkinId;
         _originalFlavour = _original.Appearance.Flavour;
 
@@ -53,6 +58,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
         Sections.Add(new SettingsSection { Key = "behaviour", Title = Loc.T("Поведение"), Icon = "M12 8v8m0 0l-3-3m3 3l3-3M4 6h16" });
         Sections[0].IsSelected = true;
         SelectedSection = Sections[0];
+
+        var hiddenColumns = (services.Settings.Behaviour.HiddenContactColumns ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        ShowColumnName = !hiddenColumns.Contains("name", StringComparer.OrdinalIgnoreCase);
+        ShowColumnMobile = !hiddenColumns.Contains("mobile", StringComparer.OrdinalIgnoreCase);
+        ShowColumnMobile2 = !hiddenColumns.Contains("mobile2", StringComparer.OrdinalIgnoreCase);
+        ShowColumnHome = !hiddenColumns.Contains("home", StringComparer.OrdinalIgnoreCase);
+        ShowColumnWork = !hiddenColumns.Contains("work", StringComparer.OrdinalIgnoreCase);
+        ShowColumnEmail = !hiddenColumns.Contains("email", StringComparer.OrdinalIgnoreCase);
+        ShowColumnOrg = !hiddenColumns.Contains("org", StringComparer.OrdinalIgnoreCase);
+        ShowColumnSource = !hiddenColumns.Contains("source", StringComparer.OrdinalIgnoreCase);
 
         foreach (var skin in SkinCatalog.All)
         {
@@ -71,7 +87,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         SelectedSkin = Skins.FirstOrDefault(s => s.Id == _original.Appearance.SkinId) ?? Skins[0];
         SelectedFlavour = FlavourOptions.FirstOrDefault(f => f.Value == _original.Appearance.Flavour) ?? FlavourOptions[0];
 
-        // Переносим значения из настроек в редактируемые свойства.
+        // Copy the values from the settings into the editable properties.
         Mode = _original.Connection.Mode;
         AdbPath = _original.Connection.AdbPath;
         DeviceSerial = _original.Connection.DeviceSerial;
@@ -100,7 +116,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         AdbVersionText = Loc.T("ADB не проверен");
     }
 
-    /// <summary>true — настройки сохранены (OK), false — отмена.</summary>
+    /// <summary>true — the settings were saved (OK), false — canceled.</summary>
     public event EventHandler<bool>? CloseRequested;
 
     public ObservableCollection<SettingsSection> Sections { get; } = new();
@@ -116,7 +132,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public ObservableCollection<string> Devices { get; } = new();
 
-    /// <summary>Варианты языка интерфейса (названия — на самих языках).</summary>
+    /// <summary>Interface language options (the names are in the languages themselves).</summary>
     public IReadOnlyList<LanguageOption> LanguageOptions { get; } = LanguageInfo.All
         .Select(language => new LanguageOption(language.Code(), language.NativeName()))
         .ToList();
@@ -135,7 +151,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     private ConnectionMode _mode = ConnectionMode.Usb;
 
-    /// <summary>Выбранный способ подключения.</summary>
+    /// <summary>The selected connection method.</summary>
     public ConnectionMode Mode
     {
         get => _mode;
@@ -152,8 +168,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
     }
 
-    // Радиокнопки привязываются к этим свойствам: «ложное» значение приходит от группы,
-    // когда галочка переходит на другую кнопку, поэтому такие записи просто игнорируются.
+    // Radio buttons are bound to these properties: a "false" value comes from the group
+    // when the check mark moves to another button, so such assignments are simply ignored.
     public bool IsUsbMode
     {
         get => Mode == ConnectionMode.Usb;
@@ -241,6 +257,34 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string _settingsPath = string.Empty;
 
+    /// <summary>The folder with the user settings (it can be opened and deleted).</summary>
+    public string SettingsFolder { get; } = string.Empty;
+
+    /// <summary>Contact table columns: which ones to show.</summary>
+    [ObservableProperty]
+    private bool _showColumnName = true;
+
+    [ObservableProperty]
+    private bool _showColumnMobile = true;
+
+    [ObservableProperty]
+    private bool _showColumnMobile2 = true;
+
+    [ObservableProperty]
+    private bool _showColumnHome = true;
+
+    [ObservableProperty]
+    private bool _showColumnWork = true;
+
+    [ObservableProperty]
+    private bool _showColumnEmail = true;
+
+    [ObservableProperty]
+    private bool _showColumnOrg = true;
+
+    [ObservableProperty]
+    private bool _showColumnSource = true;
+
     [ObservableProperty]
     private bool _isBusy;
 
@@ -270,8 +314,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsBehaviourSection));
     }
 
-    /// <summary>Живое превью скина при выборе.</summary>
-    /// <summary>Язык применяется сразу — интерфейс переключается на лету.</summary>
+    /// <summary>Live skin preview on selection.</summary>
+    /// <summary>The language is applied immediately — the interface switches on the fly.</summary>
     partial void OnSelectedLanguageChanged(LanguageOption? value)
     {
         if (value is null)
@@ -391,6 +435,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 ShowNotifications = ShowNotifications,
                 OpenCardOnRowClick = OpenCardOnRowClick,
                 ShowTrayIcon = ShowTrayIcon,
+                HiddenContactColumns = BuildHiddenColumns(),
                 LastBackupDirectory = _original.Behaviour.LastBackupDirectory,
                 RememberWindowPlacement = RememberWindowPlacement
             }
@@ -404,9 +449,24 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            // Сохранение настроек не должно «запирать» окно: сообщаем и оставляем его открытым.
+            // Saving the settings must not "lock" the window: report it and leave the window open.
             _ = _services.Dialogs.ShowErrorAsync(Loc.T("Не удалось сохранить настройки"), ex.Message);
         }
+    }
+
+    /// <summary>Builds the list of hidden contact table columns.</summary>
+    private string BuildHiddenColumns()
+    {
+        var hidden = new List<string>();
+        if (!ShowColumnName) hidden.Add("name");
+        if (!ShowColumnMobile) hidden.Add("mobile");
+        if (!ShowColumnMobile2) hidden.Add("mobile2");
+        if (!ShowColumnHome) hidden.Add("home");
+        if (!ShowColumnWork) hidden.Add("work");
+        if (!ShowColumnEmail) hidden.Add("email");
+        if (!ShowColumnOrg) hidden.Add("org");
+        if (!ShowColumnSource) hidden.Add("source");
+        return string.Join(",", hidden);
     }
 
     [RelayCommand]
@@ -414,7 +474,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     {
         try
         {
-            // Возвращаем исходные скин и язык, если пользователь передумал.
+            // Restore the original skin and language if the user changed their mind.
             _services.Skins.Apply(_originalSkinId, _originalFlavour);
             _services.ApplyLanguage(_original.Appearance.Language);
         }

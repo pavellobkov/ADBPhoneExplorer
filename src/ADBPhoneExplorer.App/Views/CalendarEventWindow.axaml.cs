@@ -13,7 +13,7 @@ public partial class CalendarEventWindow : Window
 
         Opened += async (_, _) =>
         {
-            // Курсор сразу в названии события — так удобнее вводить с клавиатуры.
+            // The cursor goes straight to the event title — that is more convenient for keyboard input.
             this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.Focus();
 
             if (DataContext is CalendarEventViewModel viewModel)
@@ -24,7 +24,7 @@ public partial class CalendarEventWindow : Window
         };
     }
 
-    /// <summary>Открывает окно и сообщает, было ли событие добавлено.</summary>
+    /// <summary>Opens the window and reports whether the event was added.</summary>
     public static async Task<bool> ShowAsync(Window owner, CalendarEventViewModel viewModel)
     {
         var window = new CalendarEventWindow { DataContext = viewModel };

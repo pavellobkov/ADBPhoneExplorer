@@ -7,7 +7,7 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Services;
 
-/// <summary>Состояние сессии с телефоном.</summary>
+/// <summary>State of the phone session.</summary>
 public enum ConnectionState
 {
     Disconnected,
@@ -17,8 +17,8 @@ public enum ConnectionState
 }
 
 /// <summary>
-/// Одна сессия работы с телефоном: владеет транспортом и всеми сервисами,
-/// которые ходят в контент-провайдеры через <c>adb shell</c>.
+/// One session with the phone: owns the transport and all services that talk
+/// to the Android content providers through <c>adb shell</c>.
 /// </summary>
 public sealed class DeviceSession : IAsyncDisposable
 {
@@ -41,33 +41,33 @@ public sealed class DeviceSession : IAsyncDisposable
 
     public DeviceInfoService? DeviceInfo { get; private set; }
 
-    /// <summary>Фото контактов: чтение через content read + pull, запись через vCard-импорт.</summary>
+    /// <summary>Contact photos: read via content read + pull, written through vCard import.</summary>
     public ContactsPhotoService? Photos { get; private set; }
 
-    /// <summary>Резервное копирование SMS.</summary>
+    /// <summary>SMS backup.</summary>
     public SmsBackupService? SmsBackup { get; private set; }
 
-    /// <summary>Резервное копирование календаря.</summary>
+    /// <summary>Calendar backup.</summary>
     public CalendarBackupService? CalendarBackup { get; private set; }
 
-    /// <summary>Немедленная отправка SMS через автоматизацию интерфейса телефона.</summary>
+    /// <summary>Immediate SMS sending through phone UI automation.</summary>
     public SmsSendService? SmsSender { get; private set; }
 
-    /// <summary>Обозреватель файлов телефона.</summary>
+    /// <summary>Phone file browser.</summary>
     public FileBrowserService? Files { get; private set; }
 
-    /// <summary>Монитор входящих звонков и сообщений.</summary>
+    /// <summary>Incoming calls and messages monitor.</summary>
     public PhoneEventMonitor? Events { get; private set; }
 
-    /// <summary>Приём и завершение звонка с компьютера.</summary>
+    /// <summary>Answering and ending calls from the computer.</summary>
     public CallControlService? Calls { get; private set; }
 
     public DeviceInfo? LastDeviceInfo { get; private set; }
 
-    /// <summary>Последняя ошибка подключения.</summary>
+    /// <summary>Last connection error.</summary>
     public string? LastError { get; private set; }
 
-    /// <summary>Журнал выполненных shell-команд.</summary>
+    /// <summary>Executed shell command log.</summary>
     public IReadOnlyList<string> CommandLog
     {
         get
@@ -85,7 +85,7 @@ public sealed class DeviceSession : IAsyncDisposable
 
     public event EventHandler<string>? ConnectionLost;
 
-    /// <summary>Подключается к телефону по настройкам.</summary>
+    /// <summary>Connects to the phone using the current settings.</summary>
     public async Task<bool> ConnectAsync(
         ConnectionSettings settings,
         IProgress<ProgressReport>? progress = null,
@@ -99,7 +99,7 @@ public sealed class DeviceSession : IAsyncDisposable
         progress?.Report(new ProgressReport(Loc.T("Подключение к устройству…"), 10));
 
         IDeviceTransport transport = settings.Mode == ConnectionMode.Demo
-            ? new SimulatedShellTransport(new SimulatedPhone(), simulateLatency: false)
+            ? new SimulatedShellTransport(new SimulatedPhone(Localizer.Instance.Language), simulateLatency: false)
             : new AdbShellTransport(settings);
 
         transport.ConnectionLost += OnTransportConnectionLost;
@@ -135,7 +135,7 @@ public sealed class DeviceSession : IAsyncDisposable
         return true;
     }
 
-    /// <summary>Подключает уже готовый транспорт (например, демо-режим из тестов).</summary>
+    /// <summary>Attaches an already prepared transport (e.g. the demo transport from tests).</summary>
     public void Attach(IDeviceTransport transport)
     {
         ArgumentNullException.ThrowIfNull(transport);
@@ -170,7 +170,7 @@ public sealed class DeviceSession : IAsyncDisposable
             }
             catch (Exception)
             {
-                // Разрыв соединения не должен ронять приложение.
+                // A dropped connection must not crash the application.
             }
         }
 

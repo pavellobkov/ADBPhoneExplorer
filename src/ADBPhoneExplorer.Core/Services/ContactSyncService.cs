@@ -4,17 +4,17 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Services;
 
-/// <summary>Направление синхронизации.</summary>
+/// <summary>Sync direction.</summary>
 public enum SyncDirection
 {
-    /// <summary>Телефон → файл (backup-направление).</summary>
+    /// <summary>Phone → file (backup direction).</summary>
     PhoneToLocal,
 
-    /// <summary>Файл → телефон.</summary>
+    /// <summary>File → phone.</summary>
     LocalToPhone
 }
 
-/// <summary>Одно действие плана синхронизации.</summary>
+/// <summary>A single action of the sync plan.</summary>
 public sealed class SyncAction
 {
     public required string Kind { get; init; }
@@ -24,7 +24,7 @@ public sealed class SyncAction
     public override string ToString() => $"{Kind}: {Subject.EffectiveDisplayName}";
 }
 
-/// <summary>План синхронизации контактов между телефоном и локальным файлом (vCard/CSV).</summary>
+/// <summary>Plan for syncing contacts between the phone and a local file (vCard/CSV).</summary>
 public sealed class SyncPlan
 {
     public List<Contact> ToAddToPhone { get; } = new();
@@ -44,11 +44,11 @@ public sealed class SyncPlan
 }
 
 /// <summary>
-/// Сравнение списков контактов и применение изменений («Multi-sync» из MyPhoneExplorer).
+/// Comparing contact lists and applying the changes («Multi-sync» from MyPhoneExplorer).
 /// </summary>
 public sealed class ContactSyncService
 {
-    /// <summary>Строит план: сравнение локального файла со списком телефона.</summary>
+    /// <summary>Builds the plan: comparing the local file with the phone's list.</summary>
     public SyncPlan BuildPlan(
         IReadOnlyList<Contact> local,
         IReadOnlyList<Contact> phone,
@@ -88,7 +88,7 @@ public sealed class ContactSyncService
         return plan;
     }
 
-    /// <summary>Применяет план к телефону через <see cref="ContactsService"/>.</summary>
+    /// <summary>Applies the plan to the phone via <see cref="ContactsService"/>.</summary>
     public async Task<SyncPlan> ApplyPlanAsync(
         SyncPlan plan,
         ContactsService contactsService,
@@ -130,7 +130,7 @@ public sealed class ContactSyncService
         return plan;
     }
 
-    /// <summary>Ключ сопоставления: имя + первый телефон/e-mail (без учёта регистра и форматирования).</summary>
+    /// <summary>Matching key: name + first phone/e-mail (case- and formatting-insensitive).</summary>
     public static string PrimaryKey(Contact contact)
     {
         var name = Normalize(contact.EffectiveDisplayName);
@@ -144,7 +144,7 @@ public sealed class ContactSyncService
         return name.Length > 0 ? $"{name}|{phone}" : $"{email}|{phone}";
     }
 
-    /// <summary>Переносит изменённые поля локального контакта в телефонный (с сохранением dataId).</summary>
+    /// <summary>Copies the changed fields of the local contact into the phone one (keeping the dataId).</summary>
     public static Contact MergeIntoPhone(Contact localContact, Contact phoneContact)
     {
         var target = phoneContact.Clone();

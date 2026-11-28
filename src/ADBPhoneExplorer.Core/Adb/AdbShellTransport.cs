@@ -12,8 +12,8 @@ using ADBPhoneExplorer.Core.Localization;
 namespace ADBPhoneExplorer.Core.Adb;
 
 /// <summary>
-/// Транспорт поверх <c>AdvancedSharpAdbClient</c>: выполняет shell-команды на устройстве
-/// через ADB-сервер, не вызывая <c>adb</c> как внешний процесс для каждой команды.
+/// Transport on top of <c>AdvancedSharpAdbClient</c>: runs shell commands on the device
+/// through the ADB server without spawning <c>adb</c> as a separate process per command.
 /// </summary>
 public sealed class AdbShellTransport : IDeviceTransport
 {
@@ -62,7 +62,7 @@ public sealed class AdbShellTransport : IDeviceTransport
 
     public event EventHandler<string>? ConnectionLost;
 
-    /// <summary>Последний IShellOutputReceiver не нужен снаружи — но полезно для диагностики.</summary>
+    /// <summary>The last IShellOutputReceiver is not needed outside — but useful for diagnostics.</summary>
     public string? LastRawOutput { get; private set; }
 
     public async Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
@@ -84,7 +84,7 @@ public sealed class AdbShellTransport : IDeviceTransport
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 1. Стартуем ADB-сервер (или переиспользуем уже запущенный).
+        // 1. Start the ADB server (or reuse one that is already running).
         try
         {
             await _server.StartServerAsync(_adbPath, false, cancellationToken).ConfigureAwait(false);
@@ -95,9 +95,9 @@ public sealed class AdbShellTransport : IDeviceTransport
                 Loc.T("Не удалось запустить ADB-сервер ({0}). Проверьте, что установлен пакет adb. {1}", _adbPath, ex.Message), ex);
         }
 
-        // Если выбран телефон по адресу host:port (например, из списка устройств), сначала
-        // подключаемся к нему по TCP — даже в режиме USB: так «переключение телефона»
-        // работает и для Wi-Fi-устройства.
+        // When the selected phone is given as host:port (e.g. from the device list), connect
+        // to it over TCP first — even in USB mode: this way "switching the phone" works
+        // for Wi-Fi devices too.
         if (!_isWifi && _requestedSerial is { } serial && serial.Contains(':', StringComparison.Ordinal))
         {
             var separator = serial.LastIndexOf(':');
@@ -112,12 +112,12 @@ public sealed class AdbShellTransport : IDeviceTransport
                 }
                 catch (Exception) when (!cancellationToken.IsCancellationRequested)
                 {
-                    // Устройство могло быть уже подключено — продолжаем поиск в списке.
+                    // The device might already be connected — continue with the device list.
                 }
             }
         }
 
-        // 2. Для Wi-Fi сначала подключаемся к устройству по TCP.
+        // 2. For Wi-Fi, connect to the device over TCP first.
         if (_isWifi)
         {
             try
@@ -130,11 +130,11 @@ public sealed class AdbShellTransport : IDeviceTransport
                     Loc.T("adb connect {0}:{1} не удался. Включите отладку по Wi-Fi. {2}", _host, _port, ex.Message), ex);
             }
 
-            // Дадим устройству время появиться в списке.
+            // Give the device some time to appear in the list.
             await Task.Delay(400, cancellationToken).ConfigureAwait(false);
         }
 
-        // 3. Ищем устройство.
+        // 3. Find the device.
         var devices = await _client.GetDevicesAsync(cancellationToken).ConfigureAwait(false);
         var list = devices.ToList();
 
@@ -161,7 +161,7 @@ public sealed class AdbShellTransport : IDeviceTransport
 
         _device = device;
 
-        // 4. Определяем человекочитаемое имя устройства.
+        // 4. Determine the human-readable device name.
         try
         {
             var model = await TryReadPropAsync("ro.product.model", device, cancellationToken).ConfigureAwait(false);
@@ -192,7 +192,7 @@ public sealed class AdbShellTransport : IDeviceTransport
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsConnected)
         {
-            // Пробуем молча переподключиться один раз.
+            // Try to reconnect silently once.
             await ConnectAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -206,7 +206,7 @@ public sealed class AdbShellTransport : IDeviceTransport
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutSource.CancelAfter(_timeout);
 
-        // Legacy shell-протокол не возвращает код выхода, поэтому дописываем его маркером в вывод.
+        // The legacy shell protocol does not return an exit code, so it is appended as a marker.
         var wrapped = command + "; echo " + ExitCodeMarker + "$?";
 
         var receiver = new LineCollector();
@@ -246,12 +246,12 @@ public sealed class AdbShellTransport : IDeviceTransport
             text = ExitCodeRegex.Replace(text, string.Empty);
         }
 
-        // Убираем пустые строки, оставшиеся после вырезания маркера.
+        // Strip empty lines left after removing the marker.
         text = text.TrimEnd();
         return new ShellResult(command, text, exitCode);
     }
 
-    /// <summary>Копирует файл на устройство через синхронизационный протокол ADB.</summary>
+    /// <summary>Copies a file to the device through the ADB sync protocol.</summary>
     public async Task PushFileAsync(string localPath, string remotePath, CancellationToken cancellationToken = default)
     {
         var device = _device ?? throw new DeviceConnectionException(Loc.T("Устройство не подключено."));
@@ -272,7 +272,7 @@ public sealed class AdbShellTransport : IDeviceTransport
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Забирает файл с устройства.</summary>
+    /// <summary>Pulls a file from the device.</summary>
     public async Task PullFileAsync(string remotePath, string localPath, CancellationToken cancellationToken = default)
     {
         var device = _device ?? throw new DeviceConnectionException(Loc.T("Устройство не подключено."));
@@ -288,7 +288,7 @@ public sealed class AdbShellTransport : IDeviceTransport
         await sync.PullAsync(remotePath, stream, null, true, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Читает каталог устройства через синхронизационный протокол ADB.</summary>
+    /// <summary>Lists a device directory through the ADB sync protocol.</summary>
     public async Task<IReadOnlyList<RemoteFileEntry>> ListDirectoryAsync(
         string path,
         CancellationToken cancellationToken = default)
@@ -322,7 +322,7 @@ public sealed class AdbShellTransport : IDeviceTransport
             .ToList();
     }
 
-    /// <summary>Удаляет файл или каталог (командой на устройстве).</summary>
+    /// <summary>Removes a file or directory (with a command on the device).</summary>
     public async Task DeletePathAsync(string path, bool recursive, CancellationToken cancellationToken = default)
     {
         var command = "rm " + (recursive ? "-rf " : "-f ") + ShellQuote.QuoteIfNeeded(path);
@@ -330,7 +330,7 @@ public sealed class AdbShellTransport : IDeviceTransport
         result.ThrowIfFailed();
     }
 
-    /// <summary>Создаёт каталог на устройстве.</summary>
+    /// <summary>Creates a directory on the device.</summary>
     public async Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
     {
         var result = await ExecuteAsync("mkdir -p " + ShellQuote.QuoteIfNeeded(path), cancellationToken)
@@ -372,7 +372,7 @@ public sealed class AdbShellTransport : IDeviceTransport
     }
 
     /// <summary>
-    /// Ищет исполняемый файл adb: настройка → PATH → типовые пути Linux/Windows.
+    /// Finds the adb executable: setting → PATH → common Linux/Windows locations.
     /// </summary>
     public static string ResolveAdbPath(string? configured)
     {
@@ -417,7 +417,7 @@ public sealed class AdbShellTransport : IDeviceTransport
         return executable;
     }
 
-    /// <summary>Проверяет, что adb доступен и его версия читается.</summary>
+    /// <summary>Checks that adb is available and its version can be read.</summary>
     public static async Task<string?> ProbeAdbVersionAsync(string adbPath, CancellationToken cancellationToken = default)
     {
         try
@@ -447,7 +447,7 @@ public sealed class AdbShellTransport : IDeviceTransport
         }
     }
 
-    /// <summary>Список подключённых устройств — для выпадающего списка в настройках.</summary>
+    /// <summary>List of connected devices — for the drop-down in the settings.</summary>
     public static async Task<IReadOnlyList<(string Serial, string State, string? Model)>> ListDevicesAsync(
         string? adbPath = null,
         CancellationToken cancellationToken = default)
@@ -467,7 +467,7 @@ public sealed class AdbShellTransport : IDeviceTransport
     }
 
     /// <summary>
-    /// Собирает вывод adb shell построчно.
+    /// Collects adb shell output line by line.
     /// </summary>
     private sealed class LineCollector : IShellOutputReceiver
     {

@@ -6,17 +6,17 @@ using ADBPhoneExplorer.Core.Models;
 namespace ADBPhoneExplorer.Core.ImportExport;
 
 /// <summary>
-/// Представление контакта текстом для буфера обмена: каждое поле на отдельной строке,
-/// между записями — два переноса строки (как просил пользователь).
+/// Text representation of a contact for the clipboard: each field on its own line,
+/// with two line breaks between records (as the user requested).
 /// </summary>
 public static class ContactTextFormatter
 {
-    /// <summary>Только ФИО.</summary>
+    /// <summary>Full name only.</summary>
     public static string Name(Contact contact) => contact.EffectiveDisplayName;
 
     /// <summary>
-    /// Все данные контакта: имя, телефоны, e-mail, адреса, мессенджеры, организация,
-    /// сайт, день рождения, заметки. Блоки разделены двумя переносами строки.
+    /// All contact data: name, phones, e-mail, addresses, messengers, organization,
+    /// website, birthday, notes. Blocks are separated by two line breaks.
     /// </summary>
     public static string AllData(Contact contact)
     {

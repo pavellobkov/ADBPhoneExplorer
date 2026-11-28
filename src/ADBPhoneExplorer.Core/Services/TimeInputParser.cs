@@ -1,12 +1,12 @@
 namespace ADBPhoneExplorer.Core.Services;
 
 /// <summary>
-/// Разбор времени, введённого с клавиатуры в окне события:
+/// Parsing time entered from the keyboard in the event dialog:
 /// «09:30», «9.30», «930», «9».
 /// </summary>
 public static class TimeInputParser
 {
-    /// <summary>Разбирает текст в время суток. Возвращает <c>false</c> для неверного ввода.</summary>
+    /// <summary>Parses text into a time of day. Returns <c>false</c> for invalid input.</summary>
     public static bool TryParse(string? text, out TimeSpan time)
     {
         time = TimeSpan.Zero;
@@ -43,7 +43,7 @@ public static class TimeInputParser
                  && int.TryParse(parts[0], out hours)
                  && int.TryParse(parts[1], out minutes))
         {
-            // разобрано выше
+            // parsed above
         }
         else
         {

@@ -5,8 +5,8 @@ using ADBPhoneExplorer.Core.Abstractions;
 namespace ADBPhoneExplorer.Core.Android;
 
 /// <summary>
-/// Значение для <c>--bind COLUMN:TYPE:VALUE</c> утилиты <c>content</c>.
-/// Типы: <c>s</c> — строка, <c>i</c> — int, <c>l</c> — long, <c>f</c>/<c>d</c> — число с плавающей точкой,
+/// Value for <c>--bind COLUMN:TYPE:VALUE</c> of the <c>content</c> tool.
+/// Types: <c>s</c> — string, <c>i</c> — int, <c>l</c> — long, <c>f</c>/<c>d</c> — floating point,
 /// <c>b</c> — boolean, <c>null</c> — SQL NULL.
 /// </summary>
 public readonly record struct ContentValue(string Type, string? Value)
@@ -23,13 +23,13 @@ public readonly record struct ContentValue(string Type, string? Value)
 
     public bool IsNull => string.Equals(Type, "null", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Готовый аргумент <c>--bind</c> в виде <c>column:type:value</c>.</summary>
+    /// <summary>Ready <c>--bind</c> argument as <c>column:type:value</c>.</summary>
     public string ToBindArgument(string column) =>
         IsNull ? $"{column}:null" : $"{column}:{Type}:{Value}";
 }
 
 /// <summary>
-/// Строит shell-команды утилиты <c>content</c> для работы с провайдером контактов.
+/// Builds shell commands of the <c>content</c> tool for the contacts provider.
 /// </summary>
 public static class ContentCommandBuilder
 {
@@ -118,32 +118,32 @@ public static class ContentCommandBuilder
         return sb.ToString();
     }
 
-    /// <summary>Условие «строка с указанным _id».</summary>
+    /// <summary>Condition "row with the given _id".</summary>
     public static string WhereId(long id) => "_id=" + id.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Условие «строки указанного raw-контакта».</summary>
+    /// <summary>Condition "rows of the given raw contact".</summary>
     public static string WhereRawContact(long rawContactId) =>
         "raw_contact_id=" + rawContactId.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Условие «строки указанного raw-контакта и типа» (через стабильный mimetype_id).</summary>
+    /// <summary>Condition "rows of the given raw contact and type" (via the stable mimetype_id).</summary>
     public static string WhereRawContactAndMimetype(long rawContactId, long mimetypeId) =>
         $"raw_contact_id={rawContactId.ToString(CultureInfo.InvariantCulture)} AND mimetype_id={mimetypeId.ToString(CultureInfo.InvariantCulture)}";
 
-    /// <summary>URI конкретной строки таблицы <c>data</c>.</summary>
+    /// <summary>URI of one <c>data</c> table row.</summary>
     public static string DataRowUri(long dataId) =>
         ContactsContract.DataUri + "/" + dataId.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>URI конкретного raw-контакта.</summary>
+    /// <summary>URI of one raw contact.</summary>
     public static string RawContactUri(long rawContactId) =>
         ContactsContract.RawContactsUri + "/" + rawContactId.ToString(CultureInfo.InvariantCulture);
 }
 
-/// <summary>Разбор ответа <c>content insert</c>: утилита печатает URI новой строки.</summary>
+/// <summary>Parser of the <c>content insert</c> reply: the tool prints the new row URI.</summary>
 public static class ContentInsertResult
 {
     /// <summary>
-    /// Возвращает идентификатор вставленной строки из ответа вида
-    /// <c>content://com.android.contacts/raw_contacts/17</c>. <c>null</c>, если разобрать не удалось.
+    /// Returns the inserted row id from a reply like
+    /// <c>content://com.android.contacts/raw_contacts/17</c>. <c>null</c> when parsing failed.
     /// </summary>
     public static long? TryParseId(string? output)
     {
@@ -172,7 +172,7 @@ public static class ContentInsertResult
     }
 }
 
-/// <summary>Разбор ответов <c>content update</c>/<c>content delete</c> («Updated: 1», «Deleted: 2»).</summary>
+/// <summary>Parser of <c>content update</c>/<c>content delete</c> replies ("Updated: 1", "Deleted: 2").</summary>
 public static class ContentAffectedRows
 {
     public static int? TryParse(string? output)

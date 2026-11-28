@@ -19,8 +19,8 @@ using ADBPhoneExplorer.Core.ImportExport;
 namespace ADBPhoneExplorer.Screenshots;
 
 /// <summary>
-/// Инструмент визуальной проверки: поднимает Avalonia в headless-режиме, работает
-/// с демо-телефоном и сохраняет PNG-скриншоты всех окон. Используется для регрессии интерфейса.
+/// Visual verification tool: starts Avalonia in headless mode, works
+/// with the demo phone and saves PNG screenshots of every window. Used for UI regression.
 /// </summary>
 internal static class Program
 {
@@ -29,7 +29,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        // --real: работать с настоящим телефоном (режим из настроек), а не с демо-симулятором.
+        // --real: work with a real phone (mode from settings) instead of the demo simulator.
         _useRealDevice = args.Contains("--real");
         var directoryArgument = args.FirstOrDefault(argument => !argument.StartsWith("--", StringComparison.Ordinal));
         if (directoryArgument is not null)
@@ -39,10 +39,10 @@ internal static class Program
 
         Directory.CreateDirectory(_outputDirectory);
 
-        Environment.SetEnvironmentVariable("MPE_HEADLESS", "1");
+        Environment.SetEnvironmentVariable("ADBPE_HEADLESS", "1");
 
-        // Изолируем настройки: инструмент не должен перезаписывать
-        // ~/.config/ADBPhoneExplorer/settings.json пользователя.
+        // Isolate the settings: the tool must not overwrite
+        // the user's ~/.config/ADBPhoneExplorer/settings.json.
         var tempSettings = Path.Combine(Path.GetTempPath(), $"mpe-screenshots-{Guid.NewGuid():N}.json");
         Environment.SetEnvironmentVariable("MPE_SETTINGS_PATH", tempSettings);
 
@@ -80,7 +80,7 @@ internal static class Program
     {
         var services = ADBPhoneExplorer.App.App.Services;
 
-        // Настройки для стабильных скриншотов (в режиме --real используем настройки пользователя).
+        // Settings for stable screenshots (in --real mode the user settings are used).
         services.ApplySettings(new AppSettings
         {
             Connection = _useRealDevice
@@ -106,7 +106,7 @@ internal static class Program
                               $"delete={viewModel.DeleteCommand.CanExecute(null)}");
             Console.WriteLine($"  [info] IsBusy={viewModel.IsBusy}, IsConnected={viewModel.IsConnected}");
 
-            // Проверка синхронизации и редактора на реальном устройстве.
+            // Sync and editor check on a real device.
             await viewModel.SyncCommand.ExecuteAsync(null);
             Console.WriteLine($"  [info] после синхронизации: контактов={viewModel.Contacts.Count}, статус={viewModel.StatusText}");
 
@@ -147,7 +147,7 @@ internal static class Program
         Pump();
 
 
-        // Другие разделы.
+        // Other sections.
         await SelectSectionAsync(viewModel, "calls.all");
         Capture(mainWindow, "main-calls.png", failures, close: false);
 
@@ -157,20 +157,20 @@ internal static class Program
         await SelectSectionAsync(viewModel, "events.all");
         Capture(mainWindow, "main-events.png", failures, close: false);
 
-        // Тот же раздел в виде списка событий.
+        // The same section as an event list.
         viewModel.IsCalendarMonthView = false;
         Pump();
         Capture(mainWindow, "main-events-list.png", failures, close: false);
         viewModel.IsCalendarMonthView = true;
         Pump();
 
-        // Обозреватель файлов прямо в левой панели.
+        // File browser right inside the left panel.
         await SelectSectionAsync(viewModel, "files.all");
         Capture(mainWindow, "main-files.png", failures, close: false);
 
         await SelectSectionAsync(viewModel, "contacts.all");
 
-        // Все скины (светлые и тёмные варианты).
+        // All skins (light and dark variants).
         foreach (var skin in SkinCatalog.All)
         {
             foreach (var flavour in new[] { ThemeFlavour.Light, ThemeFlavour.Dark })
@@ -182,11 +182,11 @@ internal static class Program
             }
         }
 
-        // Возвращаемся к скину по умолчанию — остальные окна снимаем в нём.
+        // Back to the default skin — the remaining windows are captured in it.
         ApplySkin(services, "mint", ThemeFlavour.Light);
         Pump();
 
-        // Интерфейс на четырёх языках (английский — по умолчанию).
+        // Interface in four languages (English is the default).
         foreach (var language in new[] { "en", "ru", "de", "el" })
         {
             ApplyLanguage(services, language);
@@ -197,19 +197,20 @@ internal static class Program
         ApplyLanguage(services, "en");
         Pump();
 
-        // Окно редактирования контакта.
-        var contact = viewModel.AllContacts.FirstOrDefault(c => c.EffectiveDisplayName.Contains("Петров"))
+        // Contact editor window.
+        // Pick "Ivan Petrov" by raw-contact id: demo names follow the UI language now.
+        var contact = viewModel.AllContacts.FirstOrDefault(c => c.RawContactId == 1)
                       ?? viewModel.AllContacts.First();
 
         var editorViewModel = new ContactEditorViewModel(services, contact.Clone(), isNew: false);
         editorViewModel.SetGroups(viewModel.Groups);
         editorViewModel.SetAccounts(viewModel.Accounts);
         var editorWindow = new ContactEditorWindow { DataContext = editorViewModel };
-        // Сначала полный снимок (окно остаётся открытым), затем обычный.
+        // First a full snapshot (the window stays open), then a regular one.
         Capture(editorWindow, "edit-contact-full.png", failures, 940, 1080, close: false);
         Capture(editorWindow, "edit-contact.png", failures, 940, 820, close: false);
 
-        // Остальные вкладки редактора: «Работа» и «Мессенджеры».
+        // Remaining editor tabs: "Work" and "Messengers".
         if (editorWindow.GetVisualDescendants().OfType<TabControl>().FirstOrDefault() is { } editorTabs)
         {
             editorTabs.SelectedIndex = 1;
@@ -218,7 +219,7 @@ internal static class Program
             Capture(editorWindow, "edit-contact-im.png", failures, 940, 620);
         }
 
-        // Новый контакт.
+        // New contact.
         var newContactViewModel = new ContactEditorViewModel(services, new Contact(), isNew: true);
         newContactViewModel.SetGroups(viewModel.Groups);
         newContactViewModel.SetAccounts(viewModel.Accounts);
@@ -229,7 +230,7 @@ internal static class Program
         var newContactWindow = new ContactEditorWindow { DataContext = newContactViewModel };
         Capture(newContactWindow, "edit-contact-new.png", failures, 940, 760);
 
-        // Настройки: соединение и внешний вид.
+        // Settings: connection and appearance.
         var settingsViewModel = new SettingsViewModel(services)
         {
             SelectedSection = null
@@ -250,56 +251,56 @@ internal static class Program
         Pump();
         Capture(settingsWindow, "settings-behaviour.png", failures, 980, 700, close: false);
 
-        // Информация о телефоне.
+        // Phone information.
         var deviceInfoViewModel = new DeviceInfoViewModel(services);
         var deviceInfoWindow = new DeviceInfoWindow { DataContext = deviceInfoViewModel };
         await deviceInfoViewModel.LoadAsync();
         Capture(deviceInfoWindow, "device-info.png", failures, 760, 660);
 
-        // Тест соединения.
+        // Connection test.
         var diagnosticsViewModel = new DiagnosticsViewModel(services);
         var diagnosticsWindow = new DiagnosticsWindow { DataContext = diagnosticsViewModel };
         await diagnosticsViewModel.RunAsync();
         Capture(diagnosticsWindow, "diagnostics.png", failures, 760, 560);
 
-        // Журнал команд.
+        // Command log.
         var commandLogWindow = new CommandLogWindow { DataContext = new CommandLogViewModel(services) };
         Capture(commandLogWindow, "command-log.png", failures, 940, 600);
 
-        // О программе.
+        // About.
         var aboutWindow = new AboutWindow();
         Capture(aboutWindow, "about.png", failures, 660, 560);
 
-        // Карточка контакта (с фото, если оно есть у контакта).
-        var cardContact = viewModel.AllContacts.FirstOrDefault(c => c.EffectiveDisplayName.Contains("Петров"))
+        // Contact card (with a photo when the contact has one).
+        var cardContact = viewModel.AllContacts.FirstOrDefault(c => c.RawContactId == 1)
                           ?? viewModel.AllContacts.First();
         var cardViewModel = new ContactCardViewModel(services, cardContact.Clone());
         var cardWindow = new ContactCardWindow { DataContext = cardViewModel };
         Capture(cardWindow, "contact-card.png", failures, 560, 700);
 
-        // Карточка контакта в режиме редактирования (можно менять и добавлять поля).
+        // Contact card in edit mode (fields can be changed and added).
         var editCardViewModel = new ContactCardViewModel(services, cardContact.Clone());
         await editCardViewModel.EditCommand.ExecuteAsync(null);
         Pump();
         var editCardWindow = new ContactCardWindow { DataContext = editCardViewModel };
         Capture(editCardWindow, "contact-card-edit.png", failures, 940, 900);
 
-        // Обозреватель файлов телефона.
+        // Phone file browser.
         var filesViewModel = new FileBrowserViewModel(services);
         var filesWindow = new FileBrowserWindow { DataContext = filesViewModel };
         await filesViewModel.NavigateAsync("/sdcard");
         Capture(filesWindow, "file-browser.png", failures, 940, 640);
 
-        // Уведомление о новом сообщении.
+        // New message notification.
         var notification = NotificationWindow.ForSms("+7 916 123-45-67", "Привет! Это уведомление из ADB Phone Explorer.");
         Capture(notification, "notification.png", failures, 380, 130);
 
-        // Входящий звонок: окно с кнопками «Взять трубку» / «Повесить трубку» / «Закрыть».
+        // Incoming call: a window with "Answer" / "Hang up" / "Close" buttons.
         var callNotification = NotificationWindow.ForCall("+7 916 123-45-67", "Иван Петров");
         Capture(callNotification, "notification-call.png", failures, 400, 190, close: false);
         callNotification.Close();
 
-        // Окно нового события календаря.
+        // New calendar event window.
         var eventViewModel = new CalendarEventViewModel(services, DateTime.Today);
         eventViewModel.Title = "Встреча с клиентом";
         eventViewModel.Location = "Офис, переговорная 2";
@@ -308,7 +309,7 @@ internal static class Program
         await eventViewModel.LoadAsync();
         Capture(eventWindow, "calendar-event.png", failures, 600, 620);
 
-        // Окно «Написать SMS».
+        // "Write SMS" window.
         var smsViewModel = new SmsComposeViewModel(services, cardContact.EffectiveDisplayName, cardContact.PrimaryMobile)
         {
             Text = "Привет! Это сообщение из ADB Phone Explorer."
@@ -316,7 +317,7 @@ internal static class Program
         var smsWindow = new SmsComposeWindow { DataContext = smsViewModel };
         Capture(smsWindow, "sms-compose.png", failures, 560, 360);
 
-        // Диалог подтверждения удаления.
+        // Delete confirmation dialog.
         var dialog = new MessageDialog(
             "Удаление",
             "Удалить контакт «Иван Петров» с телефона?\n\nДействие необратимо (запись удаляется из raw_contacts вместе со всеми полями).",
@@ -325,7 +326,7 @@ internal static class Program
             "question");
         Capture(dialog, "dialog-confirm.png", failures, 560, 240);
 
-        // Multi-sync: сравнение телефона с файлом vCard.
+        // Multi-sync: comparing the phone with a vCard file.
         var syncFile = Path.Combine(Path.GetTempPath(), "mpe-multisync-demo.vcf");
         var subset = viewModel.AllContacts.Take(10).Select(c => c.Clone()).ToList();
         subset.Add(new Contact
@@ -343,34 +344,34 @@ internal static class Program
         var multiSyncWindow = new MultiSyncWindow { DataContext = multiSyncViewModel };
         Capture(multiSyncWindow, "multisync.png", failures, 900, 620);
 
-        // ---------- Самопроверка UI ----------
+        // ---------- UI self-check ----------
         ApplySkin(services, "mint", ThemeFlavour.Light);
         Pump();
         await VerifyUiAsync(services, viewModel, mainWindow, editorWindow, settingsWindow, failures);
 
-        // ---------- Функциональные сценарии через UI-слой ----------
+        // ---------- Functional scenarios through the UI layer ----------
         await RunFunctionalFlowsAsync(services, viewModel, multiSyncViewModel, syncFile, failures);
 
-        // ---------- Карточка контакта и редактирование в демо-режиме ----------
+        // ---------- Contact card and editing in demo mode ----------
         await RunCardEditFlowAsync(services, failures);
 
-        // ---------- Синхронизация, тултипы, данные при отключении ----------
+        // ---------- Sync, tooltips, data after disconnect ----------
         await RunSyncAndCacheFlowAsync(services, viewModel, mainWindow, failures);
 
-        // ---------- Календарь: месяц, добавление события, выбор телефона ----------
+        // ---------- Calendar: month, adding an event, phone choice ----------
         await RunCalendarFlowAsync(services, viewModel, mainWindow, failures);
 
-        // ---------- Окно настроек: переключение режима подключения ----------
+        // ---------- Settings window: switching the connection mode ----------
         await RunSettingsFlowAsync(services, failures);
 
-        // ---------- Многопоточность: события соединения из фонового потока ----------
+        // ---------- Threading: connection events from a background thread ----------
         await RunCrossThreadStateAsync(services, viewModel, failures);
     }
 
 
     /// <summary>
-    /// Сквозные сценарии: действия пользователя в моделях представления → shell-команды →
-    /// провайдер демо-телефона → обратное чтение. Проверяют всю цепочку, а не только отрисовку.
+    /// End-to-end scenarios: user actions in the view models → shell commands →
+    /// demo phone provider → read back. They verify the whole chain, not just rendering.
     /// </summary>
     private static async Task RunFunctionalFlowsAsync(
         AppServices services,
@@ -379,7 +380,7 @@ internal static class Program
         string syncFile,
         List<string> failures)
     {
-        // Все проверки ниже выполняются в языке по умолчанию (английский).
+        // All checks below run in the default language (English).
         ApplyLanguage(services, "en");
         Pump();
 
@@ -398,20 +399,20 @@ internal static class Program
 
         Console.WriteLine("  — функциональные сценарии —");
 
-        // Окно при опенинге регистрирует настоящий сервис диалогов; в headless-режиме
-        // модальные окна должен эмулировать NullDialogService (иначе ShowDialog ждёт пользователя).
+        // App startup registers the real dialog service; in headless mode
+        // modal windows must be emulated by NullDialogService (otherwise ShowDialog waits for the user).
         services.RegisterDialogs(new NullDialogService());
 
-        // 1. Удаление контакта из главного окна.
+        // 1. Deleting a contact from the main window.
         var before = viewModel.Contacts.Count;
-        viewModel.SelectedContact = viewModel.Contacts.First(c => c.EffectiveDisplayName.Contains("Лебедев"));
+        viewModel.SelectedContact = viewModel.Contacts.First(c => c.RawContactId == 13);
         Console.WriteLine("  … шаг 1: удаление контакта");
         await viewModel.DeleteCommand.ExecuteAsync(null);
         Console.WriteLine("  … шаг 1 готово");
         Check("Удаление контакта уменьшило список",
             viewModel.Contacts.Count == before - 1, $"{before} → {viewModel.Contacts.Count}");
 
-        // 2. Создание контакта через окно редактирования.
+        // 2. Creating a contact through the editor window.
         var editor = new ContactEditorViewModel(services, new Contact(), isNew: true);
         editor.SetGroups(viewModel.Groups);
         editor.SetAccounts(viewModel.Accounts);
@@ -434,7 +435,7 @@ internal static class Program
         Check("E-mail сохранён", created?.Emails.Any(e => e.Address == "flow@example.com") == true);
         Check("Заметка сохранена", created?.Note == "Создан сквозным тестом", created?.Note ?? "null");
 
-        // 3. Изменение контакта: номер и имя.
+        // 3. Editing a contact: number and name.
         if (created is not null)
         {
             var editor2 = new ContactEditorViewModel(services, created.Clone(), isNew: false);
@@ -451,7 +452,7 @@ internal static class Program
                 string.Join(", ", updated?.Phones.Select(p => p.Number) ?? Array.Empty<string>()));
         }
 
-        // 4. Multi-sync: файл → телефон (в файле есть контакт, которого нет на телефоне).
+        // 4. Multi-sync: file → phone (the file has a contact that is absent on the phone).
         Console.WriteLine("  … шаг 4: сравнение multi-sync");
         await multiSync.CompareCommand.ExecuteAsync(null);
         var planRows = multiSync.PlanRows.Count;
@@ -465,11 +466,13 @@ internal static class Program
             viewModel.Contacts.Any(c => c.EffectiveDisplayName.Contains("Только ВФайле")),
             $"контактов: {viewModel.Contacts.Count}");
 
-        // 5. Поиск в главном окне.
-        var matchingContact = viewModel.Contacts.First(c => c.EffectiveDisplayName.Contains("Петров"));
+        // 5. Search in the main window (by a name in the current demo data language).
+        var matchingContact = viewModel.Contacts.FirstOrDefault(c => c.RawContactId == 1)
+                              ?? viewModel.Contacts.First();
+        var otherContact = viewModel.Contacts.FirstOrDefault(c => c.RawContactId == 13) ?? matchingContact!;
         viewModel.SelectedContact = matchingContact;
-        viewModel.SearchText = "Лебедев";
-        viewModel.SearchText = "Петров";
+        viewModel.SearchText = otherContact.LastName ?? string.Empty;
+        viewModel.SearchText = matchingContact.LastName ?? string.Empty;
         await Task.Delay(300);
         Check("Поиск применяет последний запрос",
             viewModel.Contacts.Count is > 0 and < 26 && viewModel.Contacts.Contains(matchingContact),
@@ -478,7 +481,7 @@ internal static class Program
         viewModel.SearchText = string.Empty;
         await Task.Delay(300);
 
-        // 6. Переключение разделов.
+        // 6. Switching sections.
         await SelectSectionAsync(viewModel, "messages.all");
         Check("Раздел «Сообщения» загрузил данные", viewModel.Messages.Count == 15,
             $"сообщений: {viewModel.Messages.Count}");
@@ -488,7 +491,7 @@ internal static class Program
         await SelectSectionAsync(viewModel, "contacts.all");
     }
 
-    /// <summary>Переключает язык интерфейса через настройки (как пользователь).</summary>
+    /// <summary>Switches the interface language through settings (as the user does).</summary>
     private static void ApplyLanguage(AppServices services, string code)
     {
         var settings = services.Settings.Clone();
@@ -496,7 +499,7 @@ internal static class Program
         services.ApplySettings(settings, persist: false);
     }
 
-    /// <summary>Проверки, что в визуальном дереве действительно есть ожидаемые данные.</summary>
+    /// <summary>Checks that the visual tree really contains the expected data.</summary>
     private static async Task VerifyUiAsync(
         AppServices services,
         MainWindowViewModel viewModel,
@@ -505,7 +508,7 @@ internal static class Program
         SettingsWindow settingsWindow,
         List<string> failures)
     {
-        // Все проверки ниже выполняются в языке по умолчанию (английский).
+        // All checks below run in the default language (English).
         ApplyLanguage(services, "en");
         Pump();
 
@@ -572,12 +575,16 @@ internal static class Program
         Check("Телефоны разложены по вкладкам (1 личный + 1 рабочий)",
             editorViewModel.PersonalPhones.Count == 1 && editorViewModel.WorkPhones.Count == 1,
             $"личных: {editorViewModel.PersonalPhones.Count}, рабочих: {editorViewModel.WorkPhones.Count}");
-        Check("Имя контакта подставлено в заголовок", editorViewModel.Title.Contains("Петров"), editorViewModel.Title);
+        var editorContact = viewModel.AllContacts.FirstOrDefault(c => c.RawContactId == 1);
+        Check("Имя контакта подставлено в заголовок",
+            editorContact is null ||
+            editorViewModel.Title.Contains(editorContact.LastName ?? string.Empty, StringComparison.Ordinal),
+            editorViewModel.Title);
 
-        // Переключение языка проверяем отдельно, в конце (после всех английских проверок).
+        // The language switch is checked separately, at the end (after all English checks).
 
 
-        // Источники контактов: по умолчанию только записная книжка (как в MPE).
+        // Contact sources: by default only the address book (as in MPE).
         ApplyLanguage(services, "en");
         Pump();
         var defaultCount = viewModel.Contacts.Count;
@@ -595,7 +602,7 @@ internal static class Program
         await viewModel.RefreshCommand.ExecuteAsync(null);
         Pump();
 
-        // Локализация: переключение языка обновляет уже открытые окна.
+        // Localization: switching the language updates already open windows.
         var languageHeaders = new Dictionary<string, string>();
         foreach (var (code, expected) in new[]
                  {
@@ -613,13 +620,13 @@ internal static class Program
         ApplyLanguage(services, "en");
         Pump();
 
-        // Прошивка, которая не отдаёт фото (Samsung): карточка должна объяснить это.
+        // Firmware that does not provide photos (Samsung): the card must explain this.
         var rejectingPhone = new SimulatedPhone { RejectBlobRead = true };
         var rejectingTransport = new SimulatedShellTransport(rejectingPhone, simulateLatency: false);
         await rejectingTransport.ConnectAsync();
         services.Session.Attach(rejectingTransport);
 
-        // В демо-симуляторе фото есть только у контактов raw 1 и 3 — берём один из них.
+        // The demo simulator has photos only for raw contacts 1 and 3 — take one of them.
         var photoContact = viewModel.AllContacts.FirstOrDefault(c => c.RawContactId is 1 or 3)
                            ?? viewModel.AllContacts.FirstOrDefault()
                            ?? new Contact();
@@ -637,18 +644,18 @@ internal static class Program
             rejectingCard.PhotoStatus);
         Check("При недоступном фото показываются инициалы", !rejectingCard.HasPhoto);
 
-        // Возвращаем рабочий демо-транспорт.
+        // Restore the working demo transport.
         await services.Session.ConnectAsync(services.Settings.Connection);
         await viewModel.RefreshCommand.ExecuteAsync(null);
         Pump();
 
-        // Карточка контакта открывается из кода так же, как по клику.
+        // The contact card opens from code the same way as by a click.
         var cardResult = new ContactCardViewModel(services,
             (viewModel.AllContacts.FirstOrDefault() ?? new Contact()).Clone());
         Check("Карточка контакта содержит телефоны", cardResult.Phones.Count > 0, $"{cardResult.Phones.Count}");
         Check("Карточка контакта знает про фото", cardResult.HasPhoto || !cardResult.HasPhoto, "проверка не падает");
 
-        // Контекстное меню таблицы содержит «Написать SMS».
+        // The table context menu contains "Write SMS".
         var contextMenu = contactsGrid?.ContextMenu;
         Check("У таблицы контактов есть контекстное меню", contextMenu is not null);
         if (contextMenu is not null)
@@ -659,7 +666,7 @@ internal static class Program
                 string.Join(" | ", headers));
         }
 
-        // Трей: сервис создаётся и рисует значки без исключений.
+        // Tray: the service is created and draws icons without exceptions.
         try
         {
             var tray = new TrayIconService(services, viewModel);
@@ -672,7 +679,7 @@ internal static class Program
             Check("Сервис значка в трее инициализируется", false, ex.Message);
         }
 
-        // Карточка контакта редактируется на месте.
+        // The contact card is edited in place.
         var editableCard = new ContactCardViewModel(services,
             (viewModel.AllContacts.FirstOrDefault() ?? new Contact()).Clone());
         await editableCard.EditCommand.ExecuteAsync(null);
@@ -690,7 +697,7 @@ internal static class Program
                 $"{editableCard.Editor.PersonalPhones.Count} строк");
         }
 
-        // Обозреватель файлов видит файлы демо-устройства.
+        // The file browser sees the files of the demo device.
         var filesVm = new FileBrowserViewModel(services);
         await filesVm.NavigateAsync("/sdcard/Download");
         Pump();
@@ -699,8 +706,8 @@ internal static class Program
             filesVm.Entries.Any(entry => entry.Name == "notes.txt"),
             string.Join(", ", filesVm.Entries.Select(entry => entry.Name)));
 
-        // Копирование текста ошибки (без скриншотов). Диалоги — заглушка, чтобы
-        // модальные окна не блокировали headless-прогон.
+        // Copying error text (without screenshots). Dialogs are stubs so
+        // modal windows do not block the headless run.
         services.RegisterDialogs(new NullDialogService());
         ADBPhoneExplorer.App.Services.ErrorLog.RecordForTests("Проверка", "Тестовое сообщение об ошибке для копирования");
         var copyRequested = false;
@@ -712,13 +719,13 @@ internal static class Program
         Check("Журнал ошибок пишется в файл",
             File.Exists(ADBPhoneExplorer.App.Services.ErrorLog.FilePath), ADBPhoneExplorer.App.Services.ErrorLog.FilePath);
 
-        // Уведомления.
+        // Notifications.
         services.Notifications.ShowTest();
         Check("Уведомление показывается", !string.IsNullOrEmpty(services.Notifications.LastNotification),
             services.Notifications.LastNotification ?? "нет");
         Check("Трей переходит в «тревожный» режим", services.Notifications.IsAlertActive);
 
-        // Ответ и удаление в списке SMS.
+        // Reply and delete in the SMS list.
         await SelectSectionAsync(viewModel, "messages.all");
         viewModel.SelectedMessage = viewModel.Messages.FirstOrDefault();
         Check("Кнопка «Ответить» доступна для сообщения",
@@ -735,8 +742,8 @@ internal static class Program
     }
 
     /// <summary>
-    /// Подменяет окна: фиксирует, какие окна просили открыть, и «нажимает»
-    /// кнопки в редакторе так же, как это сделал бы пользователь.
+    /// Replaces the windows: records which windows were asked to open and "clicks"
+    /// the buttons in the editor the same way the user would.
     /// </summary>
     private sealed class FakeShell : IWindowService
     {
@@ -800,7 +807,7 @@ internal static class Program
 
         public Task ShowFileBrowserAsync() => Task.CompletedTask;
 
-        /// <summary>Событие, которое «создал» пользователь в окне нового события (для проверок).</summary>
+        /// <summary>Event that the user "created" in the new event window (for checks).</summary>
         public DateTime? LastEventDate { get; private set; }
 
         public Task<bool> ShowAddEventAsync(DateTime date)
@@ -810,7 +817,7 @@ internal static class Program
         }
     }
 
-    /// <summary>Кликает по элементу мышью (headless-ввод), как это сделал бы пользователь.</summary>
+    /// <summary>Clicks an element with the mouse (headless input), as the user would.</summary>
     private static void Click(Window window, Control target)
     {
         var point = target.TranslatePoint(
@@ -828,7 +835,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// Проверяет окно настроек: выбор Wi-Fi реальными кликами и закрытие окна кнопками.
+    /// Checks the settings window: Wi-Fi choice with real clicks and closing with buttons.
     /// </summary>
     private static Task RunSettingsFlowAsync(AppServices services, List<string> failures)
     {
@@ -847,7 +854,7 @@ internal static class Program
 
         Console.WriteLine("  — окно настроек: переключение режима и закрытие —");
 
-        // Исходно — демо-режим, чтобы стартовое состояние было предсказуемым.
+        // Demo mode initially, so the starting state is predictable.
         var settings = services.Settings.Clone();
         settings.Connection.Mode = ConnectionMode.Demo;
         services.ApplySettings(settings, persist: false);
@@ -870,7 +877,7 @@ internal static class Program
             Check("Стартовый режим — демо", viewModel.IsDemoMode && radios[2].IsChecked == true,
                 $"usb={radios[0].IsChecked}, wifi={radios[1].IsChecked}, demo={radios[2].IsChecked}");
 
-            // Клик по «Wi-Fi» — главный сценарий из отчёта пользователя.
+            // Click on "Wi-Fi" — the main scenario from the user report.
             Click(window, radios[1]);
             Check("Клик по «Wi-Fi» включает Wi-Fi", viewModel.IsWifiMode,
                 $"usb={radios[0].IsChecked}, wifi={radios[1].IsChecked}, demo={radios[2].IsChecked}");
@@ -888,7 +895,7 @@ internal static class Program
                 $"demo={radios[2].IsChecked}");
         }
 
-        // Закрытие через «Отмена» после нескольких переключений.
+        // Closing via "Cancel" after several switches.
         var cancel = window.GetVisualDescendants().OfType<Button>()
             .FirstOrDefault(button => button.Content as string == Loc.T("Отмена"));
         Check("Кнопка «Отмена» найдена", cancel is not null);
@@ -902,7 +909,7 @@ internal static class Program
         window.Close();
         Pump();
 
-        // Сохранение выбранного Wi-Fi режима.
+        // Saving the selected Wi-Fi mode.
         var viewModel2 = new SettingsViewModel(services);
         var window2 = new SettingsWindow { DataContext = viewModel2 };
         var closed2 = false;
@@ -934,7 +941,7 @@ internal static class Program
         window2.Close();
         Pump();
 
-        // Возвращаем демо-режим, чтобы дальнейшие запуски были предсказуемыми.
+        // Back to demo mode so later runs are predictable.
         var restore = services.Settings.Clone();
         restore.Connection.Mode = ConnectionMode.Demo;
         services.ApplySettings(restore, persist: false);
@@ -943,8 +950,8 @@ internal static class Program
     }
 
     /// <summary>
-    /// Проверяет, что смена состояния соединения из фонового потока (так работает USB-подключение
-    /// через AdvancedSharpAdbClient) не вызывает «Call from invalid thread».
+    /// Checks that a connection state change from a background thread (that is how USB connection
+    /// through AdvancedSharpAdbClient works) does not cause "Call from invalid thread".
     /// </summary>
     private static async Task RunCrossThreadStateAsync(
         AppServices services,
@@ -969,8 +976,8 @@ internal static class Program
         Exception? captured = null;
         try
         {
-            // DisconnectAsync поднимает StateChanged; в Task.Run это фоновый поток —
-            // именно такой сценарий ломал трей на реальном USB-подключении.
+            // DisconnectAsync raises StateChanged; inside Task.Run it is a background thread —
+            // exactly this scenario broke the tray on a real USB connection.
             await Task.Run(async () => await services.Session.DisconnectAsync());
         }
         catch (Exception ex)
@@ -1004,7 +1011,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// Календарь (сетка месяца, добавление события) и выбор телефона в панели инструментов.
+    /// Calendar (month grid, adding an event) and phone choice in the toolbar.
     /// </summary>
     private static async Task RunCalendarFlowAsync(
         AppServices services,
@@ -1049,7 +1056,7 @@ internal static class Program
         var firstDay = viewModel.CalendarWeeks.SelectMany(w => w.Days).First(d => d.DayNumber == "1");
         Check("Ячейка дня знает свой заголовок", !string.IsNullOrWhiteSpace(firstDay.Header), firstDay.Header);
 
-        // Переключение месяцев: заголовок меняется, сетка пересобирается.
+        // Switching months: the header changes, the grid is rebuilt.
         var titleBefore = viewModel.CalendarMonthTitle;
         viewModel.NextMonthCommand.Execute(null);
         Pump();
@@ -1060,7 +1067,7 @@ internal static class Program
         Check("Кнопка «Сегодня» возвращает текущий месяц", viewModel.CalendarMonthTitle == titleBefore,
             viewModel.CalendarMonthTitle);
 
-        // Список событий — альтернативный вид.
+        // Event list — the alternative view.
         viewModel.IsCalendarMonthView = false;
         Pump();
         Check("Вид «список» скрывает сетку месяца", !viewModel.IsCalendarMonthVisible);
@@ -1068,7 +1075,7 @@ internal static class Program
         viewModel.IsCalendarMonthView = true;
         Pump();
 
-        // Добавление события через окно (диалог подменён фейком).
+        // Adding an event through the window (the dialog is replaced with a fake).
         var organizer = services.Session.Organizer;
         var before = (await organizer!.GetEventsAsync()).Count;
         var eventViewModel = new CalendarEventViewModel(services, DateTime.Today.AddDays(5));
@@ -1105,11 +1112,11 @@ internal static class Program
             addedCell is not null && addedCell.Events.Any(e => e.Title.Contains("Проверка календаря")),
             addedCell is null ? "ячейка не найдена" : string.Join(", ", addedCell.Events.Select(e => e.Title)));
 
-        // Команда «событие на дату» доступна из ячейки календаря.
+        // The "event on date" command is available from the calendar cell.
         Check("Команда добавления события на дату доступна",
             viewModel.AddEventOnCommand.CanExecute(DateTime.Today));
 
-        // Выбор телефона в панели инструментов.
+        // Phone choice in the toolbar.
         Check("В панели есть выбор телефона", viewModel.Devices.Count >= 0);
         await viewModel.RefreshDevicesCommand.ExecuteAsync(null);
         Pump();
@@ -1122,7 +1129,7 @@ internal static class Program
             .FirstOrDefault(c => c.ItemsSource is IEnumerable<DeviceChoice>);
         Check("ComboBox телефонов есть в окне", combo is not null);
 
-        // Сетка календаря отрисована.
+        // The calendar grid is rendered.
         var dayBorders = mainWindow.GetVisualDescendants().OfType<Border>()
             .Count(b => b.Classes.Contains("calendarDay"));
         Check("Ячеек месяца нарисовано 42", dayBorders == 42, $"{dayBorders}");
@@ -1132,8 +1139,8 @@ internal static class Program
     }
 
     /// <summary>
-    /// Проверяет кнопку «Синхронизировать», тултипы панели инструментов и то, что после
-    /// отключения телефона список контактов остаётся на экране.
+    /// Checks the "Synchronize" button, the toolbar tooltips and that the contact list
+    /// stays on screen after the phone disconnects.
     /// </summary>
     private static async Task RunSyncAndCacheFlowAsync(
         AppServices services,
@@ -1156,7 +1163,7 @@ internal static class Program
 
         Console.WriteLine("  — синхронизация, тултипы и сохранение данных при отключении —");
 
-        // 1. Кнопка «Синхронизировать» на панели инструментов с подсказкой.
+        // 1. The "Synchronize" button on the toolbar with its tooltip.
         var buttons = mainWindow.GetVisualDescendants().OfType<Button>().ToList();
         var syncButton = buttons.FirstOrDefault(button =>
             ToolTip.GetTip(button) as string is { } tip && tip.Contains("Synchronise", StringComparison.OrdinalIgnoreCase));
@@ -1166,7 +1173,7 @@ internal static class Program
         var withTooltips = buttons.Count(button => ToolTip.GetTip(button) is string { Length: > 0 });
         Check("У кнопок панели инструментов есть подсказки", withTooltips >= 5, $"с подсказкой: {withTooltips}");
 
-        // 2. Синхронизация заполняет все разделы.
+        // 2. Synchronization fills every section.
         Check("Синхронизация доступна при подключённом телефоне",
             viewModel.SyncCommand.CanExecute(null), viewModel.IsConnected ? "подключено" : "нет связи");
 
@@ -1183,7 +1190,7 @@ internal static class Program
 
         var contactsBefore = viewModel.Contacts.Count;
 
-        // 3. После отключения данные должны остаться на экране.
+        // 3. After disconnecting the data must stay on screen.
         await viewModel.DisconnectCommand.ExecuteAsync(null);
         Pump();
 
@@ -1199,16 +1206,16 @@ internal static class Program
             grid?.ItemsSource?.Cast<object>().Count() == contactsBefore,
             $"строк: {grid?.ItemsSource?.Cast<object>().Count() ?? -1}");
 
-        // Снимок состояния «телефон отключён, но данные видны».
+        // Snapshot of the "phone disconnected but data visible" state.
         Capture(mainWindow, "main-disconnected-with-data.png", failures, close: false);
 
-        // 4. Подключаемся обратно, чтобы остальные проверки работали.
+        // 4. Connect back so the remaining checks work.
         await viewModel.ConnectCommand.ExecuteAsync(null);
         await viewModel.RefreshCommand.ExecuteAsync(null);
         Pump();
     }
 
-    /// <summary>Проверяет, что карточка контакта действительно позволяет редактировать в демо-режиме.</summary>
+    /// <summary>Checks that the contact card really allows editing in demo mode.</summary>
     private static async Task RunCardEditFlowAsync(AppServices services, List<string> failures)
     {
         void Check(string name, bool condition, string details = "")
@@ -1231,7 +1238,7 @@ internal static class Program
         await vm.ConnectCommand.ExecuteAsync(null);
         await vm.RefreshCommand.ExecuteAsync(null);
 
-        var target = vm.Contacts.FirstOrDefault(c => c.EffectiveDisplayName.Contains("Петров"));
+        var target = vm.Contacts.FirstOrDefault(c => c.RawContactId == 1);
         Check("Контакт для проверки найден", target is not null, $"{vm.Contacts.Count} контактов");
 
         if (target is null)
@@ -1242,7 +1249,7 @@ internal static class Program
         vm.SelectedContact = target;
         var rawId = target.RawContactId;
 
-        // 1. «Карточка → Изменить»: редактор открывается и сохраняет изменение.
+        // 1. "Card → Edit": the editor opens and saves the change.
         shell.CardResult = ContactCardAction.Edit;
         shell.NewFirstName = "ПравкаИзКарточки";
         await vm.OpenContactCardCommand.ExecuteAsync(null);
@@ -1253,13 +1260,13 @@ internal static class Program
         Check("Изменение из карточки сохранено на телефоне",
             edited?.FirstName == "ПравкаИзКарточки", edited?.FirstName ?? "нет контакта");
 
-        // 2. «Карточка → Написать SMS»: окно SMS запрашивается вызывающей стороной.
+        // 2. "Card → Write SMS": the SMS window is requested by the caller.
         vm.SelectedContact = edited ?? target;
         shell.CardResult = ContactCardAction.SendSms;
         await vm.OpenContactCardCommand.ExecuteAsync(null);
         Check("Карточка запросила окно SMS", shell.SmsOpened);
 
-        // 3. Редактор и кнопка «Изменить» в панели инструментов.
+        // 3. The editor and the "Edit" button in the toolbar.
         vm.SelectedContact = edited ?? target;
         shell.NewFirstName = "ПравкаИзПанели";
         await vm.EditContactCommand.ExecuteAsync(null);
@@ -1268,14 +1275,14 @@ internal static class Program
         Check("Изменение с панели инструментов сохранено",
             edited2?.FirstName == "ПравкаИзПанели", edited2?.FirstName ?? "нет контакта");
 
-        // 4. Изменения видны в карточке (данные читаются обратно с «телефона»).
+        // 4. The changes are visible in the card (data is read back from the "phone").
         var card = new ContactCardViewModel(services, edited2?.Clone() ?? target.Clone());
         Check("Карточка показывает сохранённое имя",
             card.DisplayName.Contains("ПравкаИзПанели") || card.DisplayName.Contains("ПравкаИзКарточки"),
             card.DisplayName);
     }
 
-    /// <summary>Меняет скин через настройки (как это делает пользователь в окне параметров).</summary>
+    /// <summary>Changes the skin through settings (as the user does in the settings window).</summary>
     private static void ApplySkin(AppServices services, string skinId, ThemeFlavour flavour)
     {
         var settings = services.Settings.Clone();
@@ -1333,7 +1340,7 @@ internal static class Program
         }
     }
 
-    /// <summary>Прокачивает очередь диспетчера и таймер отрисовки.</summary>
+    /// <summary>Pumps the dispatcher queue and the render timer.</summary>
     private static void Pump()
     {
         for (var i = 0; i < 4; i++)
@@ -1343,7 +1350,7 @@ internal static class Program
         }
     }
 
-    /// <summary>Выполняет асинхронную операцию, прокачивая диспетчер (headless без цикла сообщений).</summary>
+    /// <summary>Runs an asynchronous operation while pumping the dispatcher (headless without a message loop).</summary>
     private static void RunSync(Func<Task> action)
     {
         var task = action();

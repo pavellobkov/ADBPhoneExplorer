@@ -1,8 +1,8 @@
 namespace ADBPhoneExplorer.App.Skins;
 
 /// <summary>
-/// Палитра скина. Все цвета заданы строками <c>#RRGGBB</c>, чтобы их можно было
-/// описать декларативно и показать в настройках.
+/// Skin palette. All colors are given as <c>#RRGGBB</c> strings so that they can be
+/// described declaratively and shown in the settings.
 /// </summary>
 public sealed record SkinPalette(
     string WindowBg,
@@ -23,7 +23,7 @@ public sealed record SkinPalette(
     double CornerRadius,
     bool IsDark);
 
-/// <summary>Скин — именованный набор палитр для светлой и тёмной схемы.</summary>
+/// <summary>A skin is a named set of palettes for the light and dark schemes.</summary>
 public sealed record SkinDefinition(
     string Id,
     string Name,
@@ -31,12 +31,12 @@ public sealed record SkinDefinition(
     SkinPalette Light,
     SkinPalette Dark)
 {
-    /// <summary>Цвета для кружочков-превью в окне настроек.</summary>
+    /// <summary>Colors for the preview circles in the settings window.</summary>
     public string[] PreviewColors(SkinPalette palette) =>
         new[] { palette.WindowBg, palette.Accent, palette.SurfaceBg, palette.Text };
 }
 
-/// <summary>Каталог скинов приложения.</summary>
+/// <summary>Application skin catalog.</summary>
 public static class SkinCatalog
 {
     public static IReadOnlyList<SkinDefinition> All { get; } = new List<SkinDefinition>

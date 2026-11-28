@@ -6,10 +6,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <!-- Цель остаётся .NET 8 (как в ТЗ), но приложение запускается и на более новых
-         рантаймах (.NET 9/10/…), если 8-го в системе нет. Это попадает в
-         ADBPhoneExplorer.runtimeconfig.json и не требует установки лишних пакетов. -->
+    <!-- The target stays .NET 8 (as required by the spec), but the application also runs on newer
+         runtimes (.NET 9/10/…) when no 8th is installed. This ends up in
+         ADBPhoneExplorer.runtimeconfig.json and needs no extra packages. -->
     <RollForward>LatestMajor</RollForward>
+    <Version>1.0.1</Version>
     <AvaloniaVersion>11.3.13</AvaloniaVersion>
     <AdvancedSharpAdbClientVersion>3.7.17</AdvancedSharpAdbClientVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

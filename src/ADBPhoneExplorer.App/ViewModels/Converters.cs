@@ -3,10 +3,10 @@ using Avalonia.Data.Converters;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Простые конвертеры для привязок XAML.</summary>
+/// <summary>Simple converters for XAML bindings.</summary>
 public static class BoolConverters
 {
-    /// <summary>Инвертирует boolean (привязка RadioButton к «не выбран»).</summary>
+    /// <summary>Inverts a boolean (binding a RadioButton to "not selected").</summary>
     public static readonly IValueConverter Not = new NotConverter();
 
     private sealed class NotConverter : IValueConverter
@@ -19,7 +19,7 @@ public static class BoolConverters
     }
 }
 
-/// <summary>Возвращает true, если строковое значение не пустое.</summary>
+/// <summary>Returns true if the string value is not empty.</summary>
 public sealed class NotEmptyConverter : IValueConverter
 {
     public static readonly NotEmptyConverter Instance = new();

@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- Иконки — геометрии 24×24, рисуются как Path с заливкой SkinTextBrush -->
+  <!-- Icons — 24×24 geometries, drawn as Path filled with SkinTextBrush -->
   <StreamGeometry x:Key="IconAdd">M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z</StreamGeometry>
   <StreamGeometry x:Key="IconEdit">M4 20h4.2l10-10-4.2-4.2-10 10V20zm12.9-14.1l1.2 1.2a1.5 1.5 0 010 2.1l-1.4 1.4-3.3-3.3 1.4-1.4a1.5 1.5 0 012.1 0z</StreamGeometry>
   <StreamGeometry x:Key="IconDelete">M9 3h6l1 2h4v2H4V5h4l1-2zM6 9h12l-1.2 11.2a1 1 0 01-1 .8H8.2a1 1 0 01-1-.8L6 9zm4 2v8h1.5v-8H10zm3 0v8h1.5v-8H13z</StreamGeometry>

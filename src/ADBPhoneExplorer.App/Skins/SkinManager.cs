@@ -6,7 +6,7 @@ using ADBPhoneExplorer.Core.Settings;
 
 namespace ADBPhoneExplorer.App.Skins;
 
-/// <summary>Применяет скин: подменяет ресурсные кисти и вариант базовой темы Fluent.</summary>
+/// <summary>Applies a skin: replaces the resource brushes and the variant of the base Fluent theme.</summary>
 public sealed class SkinManager
 {
     private readonly Application _application;
@@ -21,10 +21,10 @@ public sealed class SkinManager
 
     public SkinPalette CurrentPalette { get; private set; } = SkinCatalog.Default.Light;
 
-    /// <summary>Скин или схема изменились — обновляем превью в настройках.</summary>
+    /// <summary>The skin or the scheme changed — refresh the preview in the settings.</summary>
     public event EventHandler? SkinChanged;
 
-    /// <summary>Применяет скин и схему (светлая / тёмная / как в системе).</summary>
+    /// <summary>Applies the skin and the scheme (light / dark / as in the system).</summary>
     public void Apply(string? skinId, ThemeFlavour flavour)
     {
         CurrentSkin = SkinCatalog.Get(skinId);
@@ -32,7 +32,7 @@ public sealed class SkinManager
         ApplyPalette(CurrentPalette);
     }
 
-    /// <summary>Применяет готовую палитру.</summary>
+    /// <summary>Applies a ready-made palette.</summary>
     public void ApplyPalette(SkinPalette palette)
     {
         CurrentPalette = palette;
@@ -47,12 +47,12 @@ public sealed class SkinManager
         merged.Add(resources);
         _currentSkinResources = resources;
 
-        // Базовая тема Fluent отвечает за всплывающие списки, контекстные меню и полосы прокрутки.
+        // The base Fluent theme is responsible for pop-up lists, context menus and scroll bars.
         _application.RequestedThemeVariant = palette.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
         SkinChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Палитра скина для заданной схемы.</summary>
+    /// <summary>The skin palette for the given scheme.</summary>
     public SkinPalette ResolvePalette(SkinDefinition skin, ThemeFlavour flavour) => flavour switch
     {
         ThemeFlavour.Light => skin.Light,
@@ -60,10 +60,10 @@ public sealed class SkinManager
         _ => SystemPrefersDark ? skin.Dark : skin.Light
     };
 
-    /// <summary>Определяет, что система сейчас в тёмной теме.</summary>
+    /// <summary>Determines whether the system is currently using the dark theme.</summary>
     public bool SystemPrefersDark => _application.ActualThemeVariant == ThemeVariant.Dark;
 
-    /// <summary>Собирает ресурсный словарь из палитры (ключи видны в Controls.axaml как DynamicResource).</summary>
+    /// <summary>Builds a resource dictionary from the palette (the keys are visible in Controls.axaml as DynamicResource).</summary>
     public static ResourceDictionary BuildResources(SkinPalette palette)
     {
         var dictionary = new ResourceDictionary
@@ -87,8 +87,8 @@ public sealed class SkinManager
             ["SkinIsDark"] = palette.IsDark
         };
 
-        // Согласуем акцент системных элементов Fluent (CheckBox, RadioButton, Slider,
-        // ComboBox, выделение в таблицах, полосы прокрутки) с акцентом скина.
+        // Align the accent of the Fluent system elements (CheckBox, RadioButton, Slider,
+        // ComboBox, table selection, scroll bars) with the skin's accent.
         var accent = Color.Parse(palette.Accent);
         dictionary["SystemAccentColor"] = accent;
         dictionary["SystemAccentColorLight1"] = Blend(accent, Colors.White, 0.15);
@@ -103,7 +103,7 @@ public sealed class SkinManager
 
     private static SolidColorBrush Brush(string hex) => new(Color.Parse(hex));
 
-    /// <summary>Смешивает цвета: amount — доля <paramref name="target"/>.</summary>
+    /// <summary>Blends colors: amount is the share of <paramref name="target"/>.</summary>
     private static Color Blend(Color source, Color target, double amount)
     {
         byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * amount);

@@ -4,9 +4,9 @@ using System.Text;
 namespace ADBPhoneExplorer.Core.Abstractions;
 
 /// <summary>
-/// Экранирование аргументов для <c>/system/bin/sh</c> (mksh), в котором adbd выполняет
-/// присланную команду. Каждый аргумент оборачивается в одинарные кавычки,
-/// внутренние одинарные кавычки заменяются на последовательность <c>'\''</c>.
+/// Argument escaping for <c>/system/bin/sh</c> (mksh), which adbd uses to run the
+/// received command. Every argument is wrapped in single quotes, and inner single
+/// quotes are replaced with the <c>'\''</c> sequence.
 /// </summary>
 public static class ShellQuote
 {
@@ -15,7 +15,7 @@ public static class ShellQuote
 
     private static readonly HashSet<char> Safe = new(SafeChars);
 
-    /// <summary>Всегда экранирует значение.</summary>
+    /// <summary>Always quotes the value.</summary>
     public static string Quote(string? value)
     {
         if (value is null)
@@ -26,7 +26,7 @@ public static class ShellQuote
         return "'" + value.Replace("'", "'\\''") + "'";
     }
 
-    /// <summary>Экранирует, только если это необходимо (команда получается читаемее).</summary>
+    /// <summary>Quotes only when necessary (keeps the command readable).</summary>
     public static string QuoteIfNeeded(string? value)
     {
         if (value is null)
@@ -43,7 +43,7 @@ public static class ShellQuote
         return needQuote ? Quote(value) : value;
     }
 
-    /// <summary>Собирает команду из имени программы и аргументов.</summary>
+    /// <summary>Builds a command from a program name and its arguments.</summary>
     public static string Build(string program, params string?[] arguments)
     {
         var sb = new StringBuilder(program);
@@ -60,21 +60,21 @@ public static class ShellQuote
         return sb.ToString();
     }
 
-    /// <summary>Экранирует строку для использования внутри <c>--where</c> как SQL-литерал.</summary>
+    /// <summary>Quotes a string for use inside <c>--where</c> as an SQL literal.</summary>
     public static string SqlString(string? value) =>
         value is null ? "NULL" : "'" + value.Replace("'", "''") + "'";
 
     /// <summary>
-    /// Проверяет, что готовая shell-команда не превышает безопасную длину.
-    /// Старый ADB-протокол отправляет команду в 1024-байтном запросе, поэтому длинные
-    /// значения (например, заметки) стоит резать на части.
+    /// Checks that a ready shell command does not exceed the safe length.
+    /// The legacy ADB protocol sends the command in a 1024-byte request, so long
+    /// values (notes, for example) should be split into parts.
     /// </summary>
     public const int MaxSafeCommandLength = 1024;
 
     public static bool IsTooLong(string command) =>
         Encoding.UTF8.GetByteCount(command) >= MaxSafeCommandLength;
 
-    /// <summary>Разбивает строку на куски, не разрывая UTF-8 символы.</summary>
+    /// <summary>Splits a string into chunks without breaking UTF-8 characters.</summary>
     public static IReadOnlyList<string> SplitForCommandLimit(string value, int budgetBytes)
     {
         if (Encoding.UTF8.GetByteCount(value) <= budgetBytes)
@@ -109,9 +109,9 @@ public static class ShellQuote
     }
 
     /// <summary>
-    /// Проверяет, есть ли в команде <c>--bind</c> со значением, содержащим двоеточие.
-    /// Утилита <c>content</c> на части прошивок (например, Samsung) в этом случае падает
-    /// с «usage: content insert/update»: значение режется по всем двоеточиям.
+    /// Checks whether the command contains <c>--bind</c> with a value that includes a colon.
+    /// On some firmware (Samsung, for example) the <c>content</c> tool then fails
+    /// with "usage: content insert/update": the value is split at every colon.
     /// </summary>
     public static bool HasBindValueWithColon(string command)
     {
@@ -122,7 +122,7 @@ public static class ShellQuote
 
         foreach (var token in command.Split(' '))
         {
-            // Аргумент bind имеет вид 'колонка:тип:значение'.
+            // A bind argument looks like 'column:type:value'.
             var candidate = token.Trim('\'');
             if (candidate.Length == 0)
             {
@@ -141,7 +141,7 @@ public static class ShellQuote
                 continue;
             }
 
-            // Всё после второго двоеточия — значение; если там снова двоеточие, будут проблемы.
+            // Everything after the second colon is the value; another colon there means trouble.
             if (candidate.IndexOf(':', second + 1) >= 0)
             {
                 return true;

@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace ADBPhoneExplorer.App.Services;
 
-/// <summary>Абстракция диалогов, чтобы ViewModel не зависел от окон.</summary>
+/// <summary>Dialog abstraction so that ViewModels do not depend on windows.</summary>
 public interface IDialogService
 {
     Task<bool> ConfirmAsync(string title, string message, string okText = "OK", string cancelText = "Отмена");
@@ -15,11 +15,11 @@ public interface IDialogService
 
     Task<string?> PickOpenFileAsync(string title, string filterName, string[] extensions);
 
-    /// <summary>Окно, к которому привязываются модальные диалоги.</summary>
+    /// <summary>The window that modal dialogs are attached to.</summary>
     Window? Owner { get; set; }
 }
 
-/// <summary>Заглушка для случаев, когда окно ещё не создано (например, в тестах).</summary>
+/// <summary>Stub for cases when the window has not been created yet (for example, in tests).</summary>
 public sealed class NullDialogService : IDialogService
 {
     public Window? Owner { get; set; }

@@ -8,7 +8,7 @@ using ADBPhoneExplorer.Core.Settings;
 namespace ADBPhoneExplorer.App.Services;
 
 /// <summary>
-/// Контейнер приложения: настройки, скин-менеджер, сессия с телефоном и вспомогательные сервисы.
+/// Application container: settings, skin manager, phone session and helper services.
 /// </summary>
 public sealed class AppServices
 {
@@ -18,8 +18,8 @@ public sealed class AppServices
     {
         _application = application;
 
-        // Переменная окружения позволяет инструменту скриншотов и автотестам работать
-        // с собственным файлом настроек и не трогать конфигурацию пользователя.
+        // The environment variable lets the screenshot tool and automated tests work
+        // with their own settings file and leave the user's configuration untouched.
         var settingsPath = Environment.GetEnvironmentVariable("MPE_SETTINGS_PATH");
         SettingsStore = new SettingsStore(string.IsNullOrWhiteSpace(settingsPath) ? null : settingsPath);
         Session = new DeviceSession();
@@ -40,19 +40,19 @@ public sealed class AppServices
 
     public ContactSyncService SyncService { get; }
 
-    /// <summary>Открытие дочерних окон (карточка, настройки, инструменты).</summary>
+    /// <summary>Opening child windows (contact card, settings, tools).</summary>
     public IWindowService Shell { get; }
 
-    /// <summary>Уведомления о входящих звонках и сообщениях.</summary>
+    /// <summary>Notifications about incoming calls and messages.</summary>
     public NotificationService Notifications { get; }
 
-    /// <summary>Диалоги (реализация подставляется окном).</summary>
+    /// <summary>Dialogs (the implementation is supplied by the window).</summary>
     public IDialogService Dialogs { get; private set; } = new NullDialogService();
 
-    /// <summary>Настройки изменились (скин, схема, поведение).</summary>
+    /// <summary>Settings changed (skin, color scheme, behavior).</summary>
     public event EventHandler? SettingsChanged;
 
-    /// <summary>Инициализация: применяем язык и скин из настроек.</summary>
+    /// <summary>Initialization: apply the language and skin from the settings.</summary>
     public void Initialize()
     {
         DiagnosticsLog.Mark("запуск", $"настройки: {SettingsStore.FilePath}");
@@ -69,13 +69,13 @@ public sealed class AppServices
         };
     }
 
-    /// <summary>Регистрирует сервис диалогов (вызывается главным окном).</summary>
+    /// <summary>Registers the dialog service (called by the main window).</summary>
     public void RegisterDialogs(IDialogService dialogs)
     {
         Dialogs = dialogs;
     }
 
-    /// <summary>Применяет и сохраняет настройки.</summary>
+    /// <summary>Applies and saves the settings.</summary>
     public void ApplySettings(AppSettings settings, bool persist = true)
     {
         var started = Environment.TickCount64;
@@ -99,7 +99,7 @@ public sealed class AppServices
         DiagnosticsLog.Mark("настройки: применены", $"{Environment.TickCount64 - started} мс");
     }
 
-    /// <summary>Переключает язык интерфейса.</summary>
+    /// <summary>Switches the interface language.</summary>
     public void ApplyLanguage(string? code)
     {
         var language = string.IsNullOrWhiteSpace(code) ? Language.English : LanguageInfo.FromCode(code);
@@ -114,16 +114,16 @@ public sealed class AppServices
         }
         catch (Exception)
         {
-            // Сохранение настроек не должно мешать закрытию приложения.
+            // Saving the settings must not get in the way of closing the application.
         }
     }
 
-    /// <summary>Каталог для бэкапов по умолчанию.</summary>
+    /// <summary>Default backup folder.</summary>
     public string BackupDirectory =>
         string.IsNullOrWhiteSpace(Settings.Behaviour.LastBackupDirectory)
             ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
             : Settings.Behaviour.LastBackupDirectory;
 
-    /// <summary>Главное окно (для диалогов и модальных окон).</summary>
+    /// <summary>Main window (for dialogs and modal windows).</summary>
     public Window? MainWindow { get; set; }
 }

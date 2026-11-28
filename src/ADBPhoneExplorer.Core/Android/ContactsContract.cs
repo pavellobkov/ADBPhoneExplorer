@@ -1,50 +1,51 @@
+using ADBPhoneExplorer.Core.Abstractions;
 using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.Core.Android;
 
 /// <summary>
-/// Константы контент-провайдера контактов Android
+/// Android contacts content provider constants
 /// (<c>com.android.providers.contacts</c> / ContactsContract).
 /// </summary>
 /// <remarks>
-/// Данные контакта физически лежат в двух таблицах:
+/// A contact's data physically lives in two tables:
 /// <list type="bullet">
-/// <item><c>raw_contacts</c> — «сырой» контакт: одна строка на аккаунт (Google, локальный, WhatsApp…);</item>
-/// <item><c>data</c> — все поля контакта: имя, телефоны, e-mail, адреса, заметки и т.д.
-/// Каждая строка привязана к <c>raw_contact_id</c> и имеет тип <c>mimetype</c>.</item>
+/// <item><c>raw_contacts</c> — the "raw" contact: one row per account (Google, local, WhatsApp…);</item>
+/// <item><c>data</c> — all contact fields: name, phones, e-mail, addresses, notes, etc.
+/// Every row belongs to a <c>raw_contact_id</c> and has a <c>mimetype</c>.</item>
 /// </list>
-/// Итоговый (агрегированный) контакт в UI — это результат склейки нескольких raw_contacts.
+/// The aggregated contact shown in the UI is a merge of several raw_contacts.
 /// </remarks>
 public static class ContactsContract
 {
-    /// <summary>Authority провайдера контактов.</summary>
+    /// <summary>Contacts provider authority.</summary>
     public const string Authority = "com.android.contacts";
 
-    /// <summary>Базовый URI провайдера.</summary>
+    /// <summary>Provider base URI.</summary>
     public const string BaseUri = "content://" + Authority;
 
-    /// <summary>Таблица «сырых» контактов.</summary>
+    /// <summary>"Raw" contacts table.</summary>
     public const string RawContactsUri = BaseUri + "/raw_contacts";
 
-    /// <summary>Таблица данных (все поля всех контактов).</summary>
+    /// <summary>Data table (all fields of all contacts).</summary>
     public const string DataUri = BaseUri + "/data";
 
-    /// <summary>Агрегированные контакты.</summary>
+    /// <summary>Aggregated contacts.</summary>
     public const string ContactsUri = BaseUri + "/contacts";
 
-    /// <summary>Группы контактов.</summary>
+    /// <summary>Contact groups.</summary>
     public const string GroupsUri = BaseUri + "/groups";
 
-    /// <summary>Представление телефонов (только строки mimetype=phone_v2).</summary>
+    /// <summary>Phone view (mimetype=phone_v2 rows only).</summary>
     public const string PhonesUri = BaseUri + "/data/phones";
 
-    /// <summary>Представление e-mail.</summary>
+    /// <summary>E-mail view.</summary>
     public const string EmailsUri = BaseUri + "/data/emails";
 
-    /// <summary>Учётные записи, доступные для записи контактов (Android 4+).</summary>
+    /// <summary>Accounts writable for contacts (Android 4+).</summary>
     public const string AccountsUri = BaseUri + "/accounts";
 
-    /// <summary>Типы строк таблицы <c>data</c>.</summary>
+    /// <summary>Row types of the <c>data</c> table.</summary>
     public static class Mimetype
     {
         public const string Name = "vnd.android.cursor.item/name";
@@ -60,18 +61,18 @@ public static class ContactsContract
         public const string GroupMembership = "vnd.android.cursor.item/group_membership";
         public const string Photo = "vnd.android.cursor.item/photo";
 
-        /// <summary>Samsung и часть прошивок хранят события (дни рождения) под этим именем.</summary>
+        /// <summary>Samsung and some firmware store events (birthdays) under this name.</summary>
         public const string ContactEvent = "vnd.android.cursor.item/contact_event";
 
-        /// <summary>Все варианты mimetype события.</summary>
+        /// <summary>All event mimetype variants.</summary>
         public static readonly string[] EventAliases = { Event, ContactEvent, "vnd.android.cursor.item/birthday" };
         public const string Relation = "vnd.android.cursor.item/relation";
     }
 
     /// <summary>
-    /// Стабильные числовые идентификаторы mimetype'ов. Они жёстко зашиты в ContactsProvider
-    /// и одинаковы на всех версиях Android, поэтому их удобно использовать в <c>--where</c>
-    /// (избавляет от проблем с экранированием строк в SQL-условии).
+    /// Stable numeric mimetype identifiers. They are hard-coded in ContactsProvider and are
+    /// the same on every Android version, which makes them handy in <c>--where</c>
+    /// (no string escaping problems inside the SQL condition).
     /// </summary>
     public static class MimetypeId
     {
@@ -128,7 +129,39 @@ public static class ContactsContract
         };
     }
 
-    /// <summary>Колонки, которые запрашиваются из <c>raw_contacts</c>.</summary>
+    /// <summary>
+    /// Mimetypes of <c>data</c> rows that the application actually parses.
+    /// </summary>
+    /// <remarks>
+    /// The <c>data</c> table holds more than the phone book: third-party applications
+    /// (Telegram, Viber, WhatsApp, Meet…) keep their rows there — calls, profiles, avatars.
+    /// On a typical phone those are the majority of rows (41 400 out of 49 900), and pulling
+    /// them through adb just to drop them in memory is pointless: contact loading becomes
+    /// several times slower. So the filter is applied in the <c>content query</c> itself.
+    /// </remarks>
+    public static readonly string[] ReadableMimetypes =
+    {
+        Mimetype.Name,
+        Mimetype.Phone,
+        Mimetype.Email,
+        Mimetype.Postal,
+        Mimetype.Note,
+        Mimetype.Nickname,
+        Mimetype.Organization,
+        Mimetype.Im,
+        Mimetype.Website,
+        Mimetype.Event,
+        Mimetype.ContactEvent,
+        "vnd.android.cursor.item/birthday",
+        Mimetype.GroupMembership,
+        Mimetype.Photo
+    };
+
+    /// <summary>Ready <c>--where</c> SQL condition for reading <c>data</c> rows.</summary>
+    public static readonly string ReadableMimetypeWhere =
+        "mimetype IN (" + string.Join(",", ReadableMimetypes.Select(ShellQuote.SqlString)) + ")";
+
+    /// <summary>Columns requested from <c>raw_contacts</c>.</summary>
     public static readonly string[] RawContactProjection =
     {
         "_id",
@@ -140,7 +173,7 @@ public static class ContactsContract
         "deleted"
     };
 
-    /// <summary>Колонки, которые запрашиваются из <c>data</c>.</summary>
+    /// <summary>Columns requested from <c>data</c>.</summary>
     public static readonly string[] DataProjection =
     {
         "_id",
@@ -158,7 +191,7 @@ public static class ContactsContract
         "data10"
     };
 
-    /// <summary>Колонки групп.</summary>
+    /// <summary>Group columns.</summary>
     public static readonly string[] GroupProjection =
     {
         "_id",
@@ -169,7 +202,7 @@ public static class ContactsContract
         "group_visible"
     };
 
-    /// <summary>Типы телефонов (поле <c>data2</c> для mimetype phone_v2).</summary>
+    /// <summary>Phone types (<c>data2</c> for mimetype phone_v2).</summary>
     public static class PhoneType
     {
         public const int Custom = 0;
@@ -220,7 +253,7 @@ public static class ContactsContract
         };
     }
 
-    /// <summary>Типы e-mail (поле <c>data2</c> для mimetype email_v2).</summary>
+    /// <summary>E-mail types (<c>data2</c> for mimetype email_v2).</summary>
     public static class EmailType
     {
         public const int Custom = 0;
@@ -239,7 +272,7 @@ public static class ContactsContract
         };
     }
 
-    /// <summary>Типы адреса (поле <c>data2</c> для mimetype postal-address_v2).</summary>
+    /// <summary>Address types (<c>data2</c> for mimetype postal-address_v2).</summary>
     public static class AddressType
     {
         public const int Custom = 0;
@@ -256,7 +289,7 @@ public static class ContactsContract
         };
     }
 
-    /// <summary>Типы мессенджеров (поле <c>data2</c> для mimetype im).</summary>
+    /// <summary>Messenger types (<c>data2</c> for mimetype im).</summary>
     public static class ImType
     {
         public const int Custom = 0;
@@ -275,7 +308,7 @@ public static class ContactsContract
         };
     }
 
-    /// <summary>Протоколы мессенджеров (поле <c>data5</c>).</summary>
+    /// <summary>Messenger protocols (<c>data5</c>).</summary>
     public static class ImProtocol
     {
         public const string Custom = "custom";
@@ -322,7 +355,7 @@ public static class ContactsContract
         }
     }
 
-    /// <summary>Типы событий (поле <c>data2</c> для mimetype event) — день рождения и т.п.</summary>
+    /// <summary>Event types (<c>data2</c> for mimetype event) — birthdays and similar.</summary>
     public static class EventType
     {
         public const int Custom = 0;
@@ -339,7 +372,7 @@ public static class ContactsContract
         };
     }
 
-    /// <summary>Типы сайтов (поле <c>data2</c> для mimetype website).</summary>
+    /// <summary>Website types (<c>data2</c> for mimetype website).</summary>
     public static class WebsiteType
     {
         public const int Custom = 0;
@@ -360,14 +393,14 @@ public static class ContactsContract
         };
     }
 
-    /// <summary>Относится ли mimetype к событиям (день рождения, годовщина).</summary>
+    /// <summary>Whether a mimetype is an event (birthday, anniversary).</summary>
     public static bool IsEventMimetype(string? mimetype) =>
         !string.IsNullOrEmpty(mimetype) &&
         (mimetype == Mimetype.Event || mimetype == Mimetype.ContactEvent ||
          mimetype.EndsWith("contact_event", StringComparison.OrdinalIgnoreCase) ||
          mimetype.EndsWith("/birthday", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Колонки таблицы <c>raw_contacts</c>, нужные для создания контакта.</summary>
+    /// <summary><c>raw_contacts</c> columns needed to create a contact.</summary>
     public const string ColumnRawContactId = "_id";
 
     public const string ColumnDataId = "_id";

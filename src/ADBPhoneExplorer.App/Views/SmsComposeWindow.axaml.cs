@@ -12,7 +12,7 @@ public partial class SmsComposeWindow : Window
 
         Opened += (_, _) =>
         {
-            // Курсор сразу в поле текста сообщения — так удобнее.
+            // The cursor goes straight to the message text field — that is more convenient.
             var textBoxes = this.GetVisualDescendants().OfType<TextBox>().ToList();
             textBoxes.LastOrDefault()?.Focus();
         };

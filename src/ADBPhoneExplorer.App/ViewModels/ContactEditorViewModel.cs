@@ -9,7 +9,7 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Модель представления окна «Изменить контакт».</summary>
+/// <summary>The view model of the "Edit contact" window.</summary>
 public sealed partial class ContactEditorViewModel : ViewModelBase
 {
     private static readonly TypeOption[] PersonalPhoneTypes =
@@ -78,7 +78,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
         LoadContact(_base);
     }
 
-    /// <summary>Окно просит закрыться: <c>true</c> — если контакт сохранён.</summary>
+    /// <summary>The window asks to be closed: <c>true</c> — if the contact was saved.</summary>
     public event EventHandler<bool>? CloseRequested;
 
     public ObservableCollection<ContactGroup> Groups { get; } = new();
@@ -125,15 +125,15 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
     [ObservableProperty]
     private string _birthday = string.Empty;
 
-    /// <summary>Дата рождения в виде даты (для календаря и ввода с клавиатуры).</summary>
+    /// <summary>The date of birth as a date (for the calendar and keyboard input).</summary>
     [ObservableProperty]
     private DateTimeOffset? _birthdayDate;
 
-    /// <summary>true — известен только день и месяц (в Android это «--MM-dd»).</summary>
+    /// <summary>true — only the day and month are known (in Android this is "--MM-dd").</summary>
     [ObservableProperty]
     private bool _birthdayWithoutYear;
 
-    /// <summary>День и месяц без года в формате «MM-dd».</summary>
+    /// <summary>The day and month without a year in the "MM-dd" format.</summary>
     [ObservableProperty]
     private string _birthdayMonthDay = string.Empty;
 
@@ -176,7 +176,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
     [ObservableProperty]
     private string _accountText = string.Empty;
 
-    /// <summary>Показывать ли блок «Учётная запись» (для нового контакта — да).</summary>
+    /// <summary>Whether to show the "Account" block (for a new contact — yes).</summary>
     public bool CanChooseAccount => IsNew;
 
     public IReadOnlyList<TypeOption> PersonalPhoneTypeOptions => PersonalPhoneTypes;
@@ -193,7 +193,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
 
     public IReadOnlyList<TypeOption> ImProtocolOptions => ImProtocols;
 
-    /// <summary>Список контактов для выпадающего выбора учётной записи.</summary>
+    /// <summary>The contact list for the drop-down account selection.</summary>
     public void SetAccounts(IEnumerable<ContactAccount> accounts)
     {
         Accounts.Clear();
@@ -213,7 +213,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
                         ?? Accounts[0];
     }
 
-    /// <summary>Список групп контактов.</summary>
+    /// <summary>The list of contact groups.</summary>
     public void SetGroups(IEnumerable<ContactGroup> groups)
     {
         Groups.Clear();
@@ -303,8 +303,8 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
             Addresses.Add(AddressRowViewModel.FromEntry(address, AddressTypes, RemoveRow));
         }
 
-        // В редакторе всегда показываем по одной заготовке каждого раздела,
-        // чтобы поля были видны сразу, а не только после «+ Добавить …».
+        // In the editor always show one blank row per section,
+        // so that the fields are visible right away, not only after "+ Add …".
         if (PersonalPhones.Count == 0)
         {
             PersonalPhones.Add(new PhoneRowViewModel(PersonalPhoneTypes, PersonalPhoneTypes[0], RemoveRow));
@@ -380,7 +380,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
             return;
         }
 
-        // Возвращаемся к обычной дате.
+        // Go back to a regular date.
         if (Birthday.StartsWith("--", StringComparison.Ordinal))
         {
             Birthday = string.Empty;
@@ -524,7 +524,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
         LoadContact(target);
     }
 
-    /// <summary>Собирает контакт из полей редактора.</summary>
+    /// <summary>Builds the contact from the editor fields.</summary>
     private Contact BuildContact()
     {
         var contact = _base.Clone();

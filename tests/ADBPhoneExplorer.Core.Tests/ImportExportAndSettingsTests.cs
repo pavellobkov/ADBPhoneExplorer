@@ -359,7 +359,7 @@ public class SimulatorTests
         Assert.True(result.Success);
         var rows = Android.ContentQueryParser.Parse(result.Output, new[] { "_id", "type" });
         Assert.Equal(20, rows.Count);
-        Assert.Equal(1, rows[0].GetInt("type")); // самый свежий вызов — входящий
+        Assert.Equal(1, rows[0].GetInt("type")); // the freshest call is the incoming one
     }
 
     [Fact]
@@ -392,7 +392,7 @@ public class CommandLimitTests
     [Fact]
     public void Splits_Long_Values_By_Byte_Budget()
     {
-        var text = new string('ж', 400); // 800 байт в UTF-8
+        var text = new string('ж', 400); // 800 bytes in UTF-8
         var parts = ShellQuote.SplitForCommandLimit(text, 300);
 
         Assert.True(parts.Count >= 3);

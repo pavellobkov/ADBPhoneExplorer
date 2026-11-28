@@ -4,7 +4,7 @@ using ADBPhoneExplorer.App.Views;
 
 namespace ADBPhoneExplorer.App.Services;
 
-/// <summary>Реализация диалогов на основе окон Avalonia.</summary>
+/// <summary>Dialog implementation based on Avalonia windows.</summary>
 public sealed class DialogService : IDialogService
 {
     public Window? Owner { get; set; }
@@ -29,7 +29,7 @@ public sealed class DialogService : IDialogService
 
     public async Task ShowErrorAsync(string title, string message)
     {
-        // Каждую ошибку сохраняем в журнал: её можно скопировать или переслать текстом.
+        // Save every error to the log: it can be copied or forwarded as text.
         ErrorLog.Record(title, message);
 
         var dialog = new MessageDialog(title, message, "Понятно", null, "error");

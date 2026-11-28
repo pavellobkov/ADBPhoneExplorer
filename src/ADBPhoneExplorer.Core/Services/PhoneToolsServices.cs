@@ -7,7 +7,7 @@ using ADBPhoneExplorer.Core.Models;
 
 namespace ADBPhoneExplorer.Core.Services;
 
-/// <summary>Результат автоматической отправки SMS.</summary>
+/// <summary>Result of an automatic SMS send.</summary>
 public sealed class SmsSendResult
 {
     public bool Sent { get; init; }
@@ -24,18 +24,18 @@ public sealed class SmsSendResult
 }
 
 /// <summary>
-/// Отправка SMS «сразу», без ручного нажатия «Отправить» на телефоне.
+/// Sending an SMS «immediately», without manually pressing «Send» on the phone.
 /// </summary>
 /// <remarks>
-/// Android не позволяет отправить SMS через <c>am</c>/<c>content</c> без приложения с
-/// разрешением SEND_SMS. Поэтому используется автоматизация интерфейса телефона:
+/// Android does not allow sending an SMS via <c>am</c>/<c>content</c> without an app holding
+/// the SEND_SMS permission. That is why phone UI automation is used:
 /// <list type="number">
-/// <item>открываем штатное окно сообщения с заполненным номером и текстом (intent SENDTO);</item>
-/// <item>через <c>uiautomator dump</c> находим кнопку «Отправить» и её координаты;</item>
-/// <item>нажимаем её через <c>input tap</c>;</item>
-/// <item>проверяем результат в <c>content://sms</c> (появилось исходящее сообщение с нашим текстом).</item>
+/// <item>open the stock message window with the number and text pre-filled (intent SENDTO);</item>
+/// <item>find the «Отправить» button and its coordinates via <c>uiautomator dump</c>;</item>
+/// <item>tap it via <c>input tap</c>;</item>
+/// <item>verify the result in <c>content://sms</c> (an outgoing message with our text has appeared).</item>
 /// </list>
-/// Есть режим <c>dryRun</c>: находит кнопку и возвращает её координаты, ничего не отправляя.
+/// There is a <c>dryRun</c> mode: it finds the button and returns its coordinates without sending anything.
 /// </remarks>
 public sealed class SmsSendService : ContentRepository
 {
@@ -51,7 +51,7 @@ public sealed class SmsSendService : ContentRepository
     {
     }
 
-    /// <summary>Открывает композер с текстом и (если не dryRun) нажимает «Отправить».</summary>
+    /// <summary>Opens the composer with the text and (unless dryRun) taps «Отправить».</summary>
     public async Task<SmsSendResult> SendAsync(
         string number,
         string text,
@@ -65,7 +65,7 @@ public sealed class SmsSendService : ContentRepository
 
         try
         {
-            // 1. Открываем окно сообщения с заполненным текстом.
+            // 1. Open the message window with the text pre-filled.
             var open = "am start -a android.intent.action.SENDTO -d " + ShellQuote.QuoteIfNeeded("sms:" + number) +
                        " --es sms_body " + ShellQuote.QuoteIfNeeded(text ?? string.Empty) +
                        " --ez exit_on_sent true";
@@ -75,10 +75,10 @@ public sealed class SmsSendService : ContentRepository
                 return SmsSendResult.Failure(Loc.T("Не удалось открыть приложение сообщений: {0}", opened.Output.Trim()));
             }
 
-            // 2. Даём приложению время отрисовать окно и вставить текст.
+            // 2. Give the app time to render the window and insert the text.
             await Task.Delay(TimeSpan.FromSeconds(2.5), cancellationToken).ConfigureAwait(false);
 
-            // 3. Снимаем разметку интерфейса и ищем кнопку отправки.
+            // 3. Dump the UI layout and look for the send button.
             var button = await FindSendButtonAsync(cancellationToken).ConfigureAwait(false);
             if (button is null)
             {
@@ -93,16 +93,16 @@ public sealed class SmsSendService : ContentRepository
                 return new SmsSendResult { DryRun = true, ButtonX = button.Value.X, ButtonY = button.Value.Y };
             }
 
-            // 4. Нажимаем кнопку отправки.
+            // 4. Tap the send button.
             await RunAsync(
                 string.Create(CultureInfo.InvariantCulture, $"input tap {button.Value.X} {button.Value.Y}"),
                 cancellationToken).ConfigureAwait(false);
 
-            // 5. Проверяем, что сообщение действительно ушло.
+            // 5. Check that the message has actually been sent.
             var sent = await WaitForSentAsync(number, text ?? string.Empty, cancellationToken).ConfigureAwait(false);
             if (!sent)
             {
-                // Возможен диалог выбора SIM — пробуем подтвердить первый вариант.
+                // A SIM selection dialog may appear — try to confirm the first option.
                 var confirmed = await ConfirmSimDialogAsync(cancellationToken).ConfigureAwait(false);
                 if (confirmed)
                 {
@@ -122,7 +122,7 @@ public sealed class SmsSendService : ContentRepository
         }
     }
 
-    /// <summary>Безопасная проверка: находит кнопку «Отправить», ничего не нажимая.</summary>
+    /// <summary>Safe check: finds the «Отправить» button without tapping anything.</summary>
     public async Task<SmsSendResult> ProbeAsync(string number, CancellationToken cancellationToken = default)
     {
         var open = "am start -a android.intent.action.SENDTO -d " + ShellQuote.QuoteIfNeeded("sms:" + number) +
@@ -168,7 +168,7 @@ public sealed class SmsSendService : ContentRepository
         }
     }
 
-    /// <summary>Ищет кнопку отправки в разметке uiautomator и возвращает её центр.</summary>
+    /// <summary>Finds the send button in the uiautomator layout and returns its center.</summary>
     public static (int X, int Y)? ParseSendButton(string xml)
     {
         foreach (Match node in Regex.Matches(xml, "<node[^>]*>"))
@@ -178,8 +178,8 @@ public sealed class SmsSendService : ContentRepository
             var label = Regex.Match(text, "content-desc=\"([^\"]*)\"").Groups[1].Value;
             var nodeText = Regex.Match(text, "text=\"([^\"]*)\"").Groups[1].Value;
 
-            // Кнопка отправки: либо её id явно про кнопку (send_button/send_buttons),
-            // либо подпись/текст ровно совпадает с «Отправить» (Send/Отправить/…).
+            // The send button: either its id clearly refers to a button (send_button/send_buttons),
+            // or its label/text exactly matches «Отправить» (Send/Отправить/…).
             var lowerId = id.ToLowerInvariant();
             var lowerLabel = (label + " " + nodeText).Trim().ToLowerInvariant();
 
@@ -210,7 +210,7 @@ public sealed class SmsSendService : ContentRepository
         return null;
     }
 
-    /// <summary>Ждёт появления исходящего сообщения с нашим текстом.</summary>
+    /// <summary>Waits for an outgoing message with our text to appear.</summary>
     private async Task<bool> WaitForSentAsync(string number, string text, CancellationToken cancellationToken)
     {
         var digits = ContactsService.NormalizePhone(number);
@@ -242,7 +242,7 @@ public sealed class SmsSendService : ContentRepository
         return false;
     }
 
-    /// <summary>Если появился диалог выбора SIM, подтверждаем первый вариант.</summary>
+    /// <summary>If a SIM selection dialog has appeared, confirm the first option.</summary>
     private async Task<bool> ConfirmSimDialogAsync(CancellationToken cancellationToken)
     {
         var button = await FindSendButtonAsync(cancellationToken).ConfigureAwait(false);
@@ -259,13 +259,13 @@ public sealed class SmsSendService : ContentRepository
 
     private async Task CloseComposerAsync(CancellationToken cancellationToken)
     {
-        // Пара «назад» закрывает окно сообщения, не отправляя его.
+        // A «back» key pair closes the message window without sending it.
         await RunAsync("input keyevent KEYCODE_BACK", cancellationToken).ConfigureAwait(false);
         await RunAsync("input keyevent KEYCODE_BACK", cancellationToken).ConfigureAwait(false);
     }
 }
 
-/// <summary>Обозреватель файлов телефона (аналог «File browser» в MyPhoneExplorer).</summary>
+/// <summary>Phone file browser (analogous to the «File browser» in MyPhoneExplorer).</summary>
 public sealed class FileBrowserService
 {
     private readonly IDeviceTransport _transport;
@@ -275,7 +275,7 @@ public sealed class FileBrowserService
         _transport = transport;
     }
 
-    /// <summary>Стартовые каталоги для быстрого перехода.</summary>
+    /// <summary>Starting directories for quick navigation.</summary>
     public static readonly (string Path, string Title)[] Shortcuts =
     {
         ("/sdcard", "Internal storage"),
@@ -304,15 +304,15 @@ public sealed class FileBrowserService
         _transport.CreateDirectoryAsync(parentPath.TrimEnd('/') + "/" + name.Trim('/'), cancellationToken);
 }
 
-/// <summary>Входящий звонок.</summary>
+/// <summary>Incoming call.</summary>
 public sealed record IncomingCallInfo(string? Number, string? Name, int Type, DateTimeOffset? Time);
 
-/// <summary>Новое сообщение.</summary>
+/// <summary>New message.</summary>
 public sealed record IncomingSmsInfo(string? Address, string? Body, DateTimeOffset? Time);
 
 /// <summary>
-/// Слежение за новыми входящими звонками и сообщениями: опрашивает журнал вызовов и SMS
-/// и сообщает о появившихся записях.
+/// Monitoring for new incoming calls and messages: it polls the call log and SMS
+/// and reports the records that have appeared.
 /// </summary>
 public sealed class PhoneEventMonitor : ContentRepository
 {
@@ -324,14 +324,14 @@ public sealed class PhoneEventMonitor : ContentRepository
     {
     }
 
-    /// <summary>Запоминает текущие записи, чтобы не показывать старые события.</summary>
+    /// <summary>Remembers the current records so that old events are not shown.</summary>
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
         _lastCallId = await ReadMaxIdAsync("content://call_log/calls", cancellationToken).ConfigureAwait(false);
         _lastSmsId = await ReadMaxIdAsync("content://sms", cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Возвращает новые звонки и сообщения с прошлого опроса.</summary>
+    /// <summary>Returns the new calls and messages since the previous poll.</summary>
     public async Task<(IReadOnlyList<IncomingCallInfo> Calls, IReadOnlyList<IncomingSmsInfo> Sms)> PollAsync(
         CancellationToken cancellationToken = default)
     {
@@ -340,7 +340,7 @@ public sealed class PhoneEventMonitor : ContentRepository
 
         try
         {
-            // В журнале вызовов колонка имени называется name (cached_name в провайдере нет).
+            // In the call log the name column is called name (there is no cached_name in the provider).
             List<ContentRow> callRows;
             try
             {
@@ -401,7 +401,7 @@ public sealed class PhoneEventMonitor : ContentRepository
         }
         catch (Exception)
         {
-            // Провайдер может быть недоступен — просто пропускаем опрос.
+            // The provider may be unavailable — simply skip this poll.
         }
 
         return (calls, sms);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Пересборка скриншотов и структурная проверка интерфейса (headless, без окна).
+# Rebuilds the screenshots and runs the structural UI check (headless, no window).
 set -euo pipefail
 
 cd "$(dirname "$0")"

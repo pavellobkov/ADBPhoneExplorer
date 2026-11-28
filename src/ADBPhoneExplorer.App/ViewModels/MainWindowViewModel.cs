@@ -14,7 +14,7 @@ using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Активный модуль центральной области.</summary>
+/// <summary>Active module of the central area.</summary>
 public enum DataModule
 {
     Contacts,
@@ -25,12 +25,13 @@ public enum DataModule
     Files
 }
 
-/// <summary>Модель представления главного окна.</summary>
+/// <summary>View model of the main window.</summary>
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private Avalonia.Threading.DispatcherTimer? _watchdog;
     private CancellationTokenSource? _pendingSearch;
     private CancellationTokenSource? _readOperation;
+    private bool _operationStoppedByUser;
     private bool _refreshSelectedModule;
     private bool _isWatchdogBusy;
 
@@ -68,8 +69,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         Skins = services.Skins;
         SkinOptions = ADBPhoneExplorer.App.Skins.SkinCatalog.All.Select(s => new SkinOption(s.Id, s.Name)).ToList();
-        // Поля заполняем напрямую: OnSelectedSkinChanged сохраняет настройки,
-        // а при старте приложения сохранять ничего не нужно.
+        // Fields are filled directly: OnSelectedSkinChanged persists the settings,
+        // and nothing needs to be saved at application start.
         _selectedSkin = SkinOptions.FirstOrDefault(s => s.Id == services.Settings.Appearance.SkinId) ?? SkinOptions[0];
         FlavourOptions = new List<FlavourOption>
         {
@@ -82,7 +83,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         UpdateConnectionUi();
 
-        // Возвращаемся к тому разделу, который был открыт при закрытии (настройка «Запоминать»).
+        // Return to the section that was open on close (the "remember" setting).
         var lastKey = services.Settings.Behaviour.LastModule;
         ActiveSidebarItem = FindSidebarItem(string.IsNullOrWhiteSpace(lastKey) ? "contacts.all" : lastKey)
                             ?? FindSidebarItem("contacts.all");
@@ -104,10 +105,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     // ------------------------------------------------------------------ state --
 
-    /// <summary>Обозреватель файлов телефона — прямо в левой панели (как «File browser» в MPE).</summary>
+    /// <summary>Phone file browser — right inside the left panel (like "File browser" in MPE).</summary>
     public FileBrowserViewModel Files { get; }
 
-    /// <summary>Подключённые телефоны для выбора (как в MyPhoneExplorer).</summary>
+    /// <summary>Connected phones to choose from (as in MyPhoneExplorer).</summary>
     public ObservableCollection<DeviceChoice> Devices { get; } = new();
 
     [ObservableProperty]
@@ -116,7 +117,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isDeviceListLoading;
 
-    /// <summary>Строки месяца в календаре (как вид «Месяц» в MyPhoneExplorer).</summary>
+    /// <summary>Month rows in the calendar (like the "Month" view in MyPhoneExplorer).</summary>
     public ObservableCollection<CalendarWeekRow> CalendarWeeks { get; } = new();
 
     private readonly FilteredRows<Contact> _contacts = new();
@@ -208,19 +209,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _activeModuleTitle = string.Empty;
 
-    /// <summary>Размер шрифта интерфейса из настроек.</summary>
+    /// <summary>Interface font size from settings.</summary>
     [ObservableProperty]
     private double _uiFontSize = 13;
 
-    /// <summary>Высота строк таблиц из настроек.</summary>
+    /// <summary>Table row height from settings.</summary>
     [ObservableProperty]
     private double _rowHeight = 26;
 
-    /// <summary>Показывать последнюю shell-команду в строке состояния (подробный режим).</summary>
+    /// <summary>Show the last shell command in the status bar (verbose mode).</summary>
     [ObservableProperty]
     private bool _showVerboseCommand;
 
-    /// <summary>Показывать календарь сеткой месяца (иначе — списком).</summary>
+    /// <summary>Show the calendar as a month grid (otherwise as a list).</summary>
     [ObservableProperty]
     private bool _isCalendarMonthView = true;
 
@@ -243,16 +244,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public bool IsFilesModule => ActiveModule == DataModule.Files;
 
-    /// <summary>Активен модуль данных (контакты, вызовы, сообщения, закладки, события).</summary>
+    /// <summary>The data module is active (contacts, calls, messages, bookmarks, events).</summary>
     public bool IsDataModule => ActiveModule != DataModule.Files;
 
-    /// <summary>Календарь в виде сетки месяца.</summary>
+    /// <summary>Calendar as a month grid.</summary>
     public bool IsCalendarMonthVisible => IsEventsModule && IsCalendarMonthView;
 
-    /// <summary>Календарь в виде списка событий.</summary>
+    /// <summary>Calendar as an event list.</summary>
     public bool IsCalendarListVisible => IsEventsModule && !IsCalendarMonthView;
 
-    /// <summary>Заголовки дней недели: понедельник — воскресенье.</summary>
+    /// <summary>Weekday headers: Monday — Sunday.</summary>
     public IReadOnlyList<string> CalendarWeekdayHeaders => new[]
     {
         Loc.T("Пн"), Loc.T("Вт"), Loc.T("Ср"), Loc.T("Чт"), Loc.T("Пт"), Loc.T("Сб"), Loc.T("Вс")
@@ -327,8 +328,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Пользователь выбрал другой телефон — запоминаем серийный номер и переподключаемся,
-    /// чтобы все запросы шли уже к нему.
+    /// The user chose another phone — remember the serial number and reconnect,
+    /// so all further requests go to it.
     /// </summary>
     partial void OnSelectedDeviceChanged(DeviceChoice? value)
     {
@@ -347,7 +348,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _services.ApplySettings(settings);
         StatusText = Loc.T("Выбран телефон: {0}", value.Label);
 
-        // Если уже подключены к другому телефону — переподключаемся к выбранному.
+        // Already connected to another phone — reconnect to the selected one.
         if (_session.State == ConnectionState.Connected || _session.State == ConnectionState.Connecting)
         {
             _ = ReconnectToSelectedDeviceAsync();
@@ -368,7 +369,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await ConnectAsync().ConfigureAwait(true);
     }
 
-    /// <summary>Обновляет список подключённых телефонов (кнопка рядом с выбором устройства).</summary>
+    /// <summary>Refreshes the list of connected phones (the button next to the device selector).</summary>
     [RelayCommand]
     private async Task RefreshDevicesAsync()
     {
@@ -430,9 +431,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     // -------------------------------------------------------------- lifecycle --
 
     /// <summary>
-    /// Сторожевая проверка соединения: раз в 15 секунд отправляет на телефон безобидную
-    /// команду. Если телефон отключили (вынули кабель, ушли из Wi-Fi), приложение сразу
-    /// показывает это в интерфейсе, а контакты остаются на экране.
+    /// Connection watchdog: every 15 seconds it sends a harmless
+    /// command to the phone. If the phone was disconnected (cable unplugged, left the Wi-Fi),
+    /// the application shows it right away and the contacts stay on screen.
     /// </summary>
     private void StartWatchdog()
     {
@@ -461,8 +462,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 return;
             }
 
-            // Телефон не подключён — при включённом автоподключении пробуем восстановить связь,
-            // чтобы кнопки «Обновить» и «Синхронизировать» снова стали активными.
+            // Phone not connected — with auto-connect enabled, try to restore the link
+            // so the "Refresh" and "Synchronize" buttons become active again.
             if (!IsConnected)
             {
                 if (!_services.Settings.Connection.AutoConnect || _session.State == ConnectionState.Connecting)
@@ -503,7 +504,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Обновляет доступность всех команд, зависящих от устройства.</summary>
+    /// <summary>Refreshes the availability of all device-dependent commands.</summary>
     private void NotifyDeviceCommandsChanged()
     {
         AddContactCommand.NotifyCanExecuteChanged();
@@ -515,9 +516,36 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         DisconnectCommand.NotifyCanExecuteChanged();
         OpenContactCardCommand.NotifyCanExecuteChanged();
         SendSmsCommand.NotifyCanExecuteChanged();
+        DialContactCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Телефон пропал: показываем состояние и, если включено, пробуем переподключиться.</summary>
+    /// <summary>Connects to the selected phone from the list of connected ones.</summary>
+    public async Task ConnectToDeviceAsync(DeviceChoice? device)
+    {
+        if (device is null)
+        {
+            return;
+        }
+
+        var settings = _services.Settings;
+        settings.Connection.DeviceSerial = device.Serial;
+        _services.ApplySettings(settings);
+
+        _suppressDeviceSelection = true;
+        SelectedDevice = device;
+        _suppressDeviceSelection = false;
+
+        if (_session.State is ConnectionState.Connected or ConnectionState.Connecting)
+        {
+            await ReconnectToSelectedDeviceAsync().ConfigureAwait(true);
+        }
+        else if (ConnectCommand.CanExecute(null))
+        {
+            await ConnectCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>The phone disappeared: show the state and, when enabled, try to reconnect.</summary>
     private async Task HandleConnectionLostAsync()
     {
         if (!IsConnected)
@@ -545,7 +573,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Вызывается при старте приложения.</summary>
+    /// <summary>Called at application start.</summary>
     public async Task StartupAsync()
     {
         StartWatchdog();
@@ -576,7 +604,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             var progress = new Progress<ProgressReport>(report =>
             {
-                // Операция уже завершилась — запоздавший отчёт не перетирает итоговый статус.
+                // The operation already finished — a late report does not overwrite the final status.
                 if (!IsBusy)
                 {
                     return;
@@ -601,13 +629,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             UpdateConnectionUi();
             StatusText = Loc.T("Подключено");
 
-            // Список телефонов держим актуальным: пользователь может переключиться на другой.
+            // Keep the phone list up to date: the user may switch to another one.
             if (Devices.Count == 0)
             {
                 await RefreshDevicesAsync().ConfigureAwait(true);
             }
 
-            // Запоминаем текущие записи журналов, чтобы уведомлять только о новых.
+            // Remember the current log entries so only new ones are reported.
             if (_session.Events is { } monitor)
             {
                 _ = monitor.StartAsync();
@@ -640,8 +668,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         await _session.DisconnectAsync().ConfigureAwait(true);
 
-        // Данные не очищаем: пользователь должен видеть последний загруженный список,
-        // даже когда телефон отключён (только редактирование становится недоступным).
+        // The data is not cleared: the user must see the last loaded list,
+        // even when the phone is disconnected (only editing becomes unavailable).
         IsConnected = false;
         UpdateConnectionUi();
 
@@ -659,10 +687,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         SyncCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Есть данные, загруженные ранее (например, до отключения телефона).</summary>
+    /// <summary>There is data loaded earlier (e.g. before the phone was disconnected).</summary>
     public bool HasCachedData => !IsConnected && _allContacts.Count > 0;
 
-    /// <summary>Показывать заглушку «нет телефона» только если данных действительно нет.</summary>
+    /// <summary>Show the "no phone" placeholder only when there really is no data.</summary>
     public bool ShowEmptyState => !IsConnected && _allContacts.Count == 0 && ActiveModule != DataModule.Files;
 
     private void OnSessionStateChanged(object? sender, EventArgs e) =>
@@ -680,7 +708,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private void UpdateConnectionUi()
     {
-        // События сессии могут прийти из фонового потока ADB — UI меняем только в диспетчере.
+        // Session events may come from a background ADB thread — UI is changed in the dispatcher only.
         if (!Dispatcher.UIThread.CheckAccess())
         {
             Dispatcher.UIThread.Post(UpdateConnectionUi);
@@ -725,8 +753,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     // ------------------------------------------------------------------ data --
 
     /// <summary>
-    /// Полная синхронизация: перечитывает с телефона контакты, группы, вызовы,
-    /// сообщения, закладки и календарь. Доступна только при подключённом телефоне.
+    /// Full synchronization: re-reads contacts, groups, calls,
+    /// messages, bookmarks and the calendar from the phone. Available only with a connected phone.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanUseDevice))]
     private Task SyncAsync() => RunReadOperationAsync(SyncCoreAsync);
@@ -780,7 +808,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await SyncSectionAsync(Loc.T("Синхронизация: контакты…"), async () =>
             {
                 _allContacts = (await _session.Contacts
-                        .GetContactsAsync(progress, cancellationToken, includeAppContacts: _services.Settings.Behaviour.ShowAppContacts)
+                        .GetContactsAsync(progress, cancellationToken,
+                            includeAppContacts: _services.Settings.Behaviour.ShowAppContacts,
+                            onPartial: OnContactsPartial)
                         .ConfigureAwait(true))
                     .ToList();
 
@@ -798,6 +828,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await SyncSectionAsync(Loc.T("Синхронизация: сообщения…"), async () =>
             {
                 _allMessages = (await _session.Messages!.GetMessagesAsync(cancellationToken: cancellationToken).ConfigureAwait(true)).ToList();
+                ApplyMessageContactNames();
             }).ConfigureAwait(true);
 
             ProgressValue = 84;
@@ -857,7 +888,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             var progress = new Progress<ProgressReport>(report =>
             {
-                // Операция уже завершилась — запоздавший отчёт не перетирает итоговый статус.
+                // The operation already finished — a late report does not overwrite the final status.
                 if (_readOperation?.Token != cancellationToken || cancellationToken.IsCancellationRequested)
                 {
                     return;
@@ -874,7 +905,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             {
                 case DataModule.Contacts:
                     _allContacts = (await contactsService
-                            .GetContactsAsync(progress, cancellationToken, includeAppContacts: _services.Settings.Behaviour.ShowAppContacts)
+                            .GetContactsAsync(progress, cancellationToken,
+                                includeAppContacts: _services.Settings.Behaviour.ShowAppContacts,
+                                onPartial: OnContactsPartial)
                             .ConfigureAwait(true))
                         .ToList();
                     _groups = (await contactsService.GetGroupsAsync(cancellationToken: cancellationToken).ConfigureAwait(true)).ToList();
@@ -889,6 +922,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
                 case DataModule.Messages:
                     _allMessages = (await _session.Messages!.GetMessagesAsync(cancellationToken: cancellationToken).ConfigureAwait(true)).ToList();
+                    ApplyMessageContactNames();
                     ApplyFilters();
                     break;
 
@@ -914,7 +948,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             cancellationToken.ThrowIfCancellationRequested();
             UpdateCounts();
             StatusText = Loc.T("Загружено: {0}", CurrentCountText);
-            DiagnosticsLog.Mark("чтение данных: конец", $"{Environment.TickCount64 - refreshStarted} мс");
+            DiagnosticsLog.Mark("чтение данных: конец",
+                $"{Environment.TickCount64 - refreshStarted} мс, на экране: {Contacts.Count} из {_allContacts.Count}");
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -922,6 +957,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await _services.Dialogs.ShowErrorAsync(Loc.T("Ошибка чтения данных"), ex.Message).ConfigureAwait(true);
         }
     }
+
+    /// <summary>Stops the current read or synchronization.</summary>
+    [RelayCommand(CanExecute = nameof(CanStopOperation))]
+    private void StopOperation()
+    {
+        if (_readOperation is null)
+        {
+            return;
+        }
+
+        _operationStoppedByUser = true;
+        _readOperation.Cancel();
+    }
+
+    private bool CanStopOperation() => _readOperation is not null;
 
     private async Task RunReadOperationAsync(Func<CancellationToken, Task> action)
     {
@@ -932,8 +982,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         using var operation = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         _readOperation = operation;
+        _operationStoppedByUser = false;
         IsBusy = true;
         IsProgressVisible = true;
+        StopOperationCommand.NotifyCanExecuteChanged();
 
         try
         {
@@ -941,7 +993,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
         {
-            StatusText = Loc.T("Операция заняла слишком много времени и была прервана");
+            StatusText = _operationStoppedByUser
+                ? Loc.T("Операция остановлена")
+                : Loc.T("Операция заняла слишком много времени и была прервана");
         }
         finally
         {
@@ -949,6 +1003,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             IsProgressVisible = false;
             ProgressValue = 0;
             IsBusy = false;
+            StopOperationCommand.NotifyCanExecuteChanged();
         }
 
         if (_refreshSelectedModule)
@@ -958,6 +1013,56 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             {
                 await RefreshAsync().ConfigureAwait(true);
             }
+        }
+    }
+
+    /// <summary>
+    /// Another portion of contacts arrived during the read: show it right away without waiting
+    /// for the whole load (it is read from a background thread — hence the dispatcher).
+    /// </summary>
+    private void OnContactsPartial(IReadOnlyList<Contact> partial)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ActiveModule != DataModule.Contacts || _readOperation is { IsCancellationRequested: true })
+            {
+                return;
+            }
+
+            _allContacts = partial.ToList();
+            ApplyFilters();
+            UpdateCounts();
+            DiagnosticsLog.Mark("контакты: порция", $"на экране {Contacts.Count} из {_allContacts.Count}");
+        });
+    }
+
+    /// <summary>Fills contact names into the SMS list (searching by number alone is not enough).</summary>
+    private void ApplyMessageContactNames()
+    {
+        if (_allMessages.Count == 0)
+        {
+            return;
+        }
+
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var contact in _allContacts)
+        {
+            foreach (var phone in contact.Phones)
+            {
+                var digits = ContactsService.NormalizePhone(phone.Number);
+                if (digits.Length > 0)
+                {
+                    map[digits] = contact.EffectiveDisplayName;
+                }
+            }
+        }
+
+        foreach (var message in _allMessages)
+        {
+            var digits = ContactsService.NormalizePhone(message.Address);
+            message.ContactName = digits.Length > 0 && map.TryGetValue(digits, out var name)
+                ? name
+                : null;
         }
     }
 
@@ -1049,6 +1154,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 {
                     messages = messages.Where(m =>
                         (m.Address ?? string.Empty).Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        (m.ContactName ?? string.Empty).Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                         (m.Body ?? string.Empty).Contains(query, StringComparison.CurrentCultureIgnoreCase));
                 }
 
@@ -1107,8 +1213,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             return true;
         }
 
-        // Поиск по номеру: сравниваем только цифры; если в запросе нет цифр — номер не проверяем
-        // (иначе пустая строка «находится» в любом номере).
+        // Number search: compare digits only; if the query has no digits, the number is not checked
+        // (otherwise an empty string "matches" any number).
         var digits = ContactsService.NormalizePhone(query);
         if (digits.Length > 0 &&
             contact.Phones.Any(p => ContactsService.NormalizePhone(p.Number)
@@ -1209,8 +1315,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Открывает карточку выбранного контакта (по клику в списке или из меню)
-    /// и выполняет действие, которое выбрал пользователь.
+    /// Opens the card of the selected contact (by a click in the list or from the menu)
+    /// and performs the action the user chose.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanShowCard))]
     private async Task OpenContactCardAsync()
@@ -1226,8 +1332,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         switch (action)
         {
             case ContactCardAction.Edit:
-                // Редактор открывает это окно (вызывающая сторона) — так модальные диалоги
-                // не вкладываются друг в друга.
+                // The editor opens this window (the caller) — that way modal dialogs
+                // are not nested into each other.
                 var saved = await _windows.ShowContactEditorAsync(contact, isNew: false)
                     .ConfigureAwait(true);
                 if (saved)
@@ -1252,7 +1358,40 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private bool CanShowCard() => SelectedContact is not null && !IsBusy;
 
-    /// <summary>Открывает окно «Написать SMS» для выбранного контакта.</summary>
+    /// <summary>Call the selected contact (opens the dialer on the phone).</summary>
+    [RelayCommand(CanExecute = nameof(CanDial))]
+    private async Task DialContactAsync()
+    {
+        if (SelectedContact is null || _session.Calls is null)
+        {
+            return;
+        }
+
+        var number = SelectedContact.PrimaryMobile;
+        if (string.IsNullOrWhiteSpace(number))
+        {
+            await _services.Dialogs.ShowMessageAsync(Loc.T("Позвонить"),
+                Loc.T("У контакта нет номера телефона.")).ConfigureAwait(true);
+            return;
+        }
+
+        try
+        {
+            var ok = await _session.Calls.DialAsync(number).ConfigureAwait(true);
+            StatusText = ok
+                ? Loc.T("Звонок на номер {0}", number)
+                : Loc.T("Не удалось выполнить звонок");
+        }
+        catch (Exception ex)
+        {
+            StatusText = Loc.T("Не удалось выполнить звонок") + ": " + ex.Message;
+        }
+    }
+
+    private bool CanDial() =>
+        SelectedContact is not null && !IsBusy && _session.Calls is not null;
+
+    /// <summary>Opens the "Write SMS" window for the selected contact.</summary>
     [RelayCommand(CanExecute = nameof(CanShowCard))]
     private async Task SendSmsAsync()
     {
@@ -1272,7 +1411,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await _windows.ShowSmsComposeAsync(SelectedContact.EffectiveDisplayName, number).ConfigureAwait(true);
     }
 
-    /// <summary>Ответ на выбранное SMS: открывает окно сообщения с номером и цитатой.</summary>
+    /// <summary>Reply to the selected SMS: opens the message window with the number and a quote.</summary>
     [RelayCommand(CanExecute = nameof(CanReplyToMessage))]
     private async Task ReplyToMessageAsync()
     {
@@ -1284,7 +1423,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var number = SelectedMessage.Address ?? string.Empty;
         var quoted = string.IsNullOrWhiteSpace(SelectedMessage.Body)
             ? string.Empty
-            : string.Empty; // ответ без цитаты — так привычнее для SMS
+            : string.Empty; // reply without a quote — that is more familiar for SMS
 
         await _windows.ShowSmsComposeAsync(number, number, quoted).ConfigureAwait(true);
     }
@@ -1292,7 +1431,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private bool CanReplyToMessage() =>
         SelectedMessage is not null && !IsBusy && !string.IsNullOrWhiteSpace(SelectedMessage.Address);
 
-    /// <summary>Удалить выбранное сообщение (то же, что кнопка «Удалить» для модуля SMS).</summary>
+    /// <summary>Delete the selected message (same as the "Delete" button of the SMS module).</summary>
     [RelayCommand(CanExecute = nameof(CanDeleteSelectedMessage))]
     private async Task DeleteMessageAsync()
     {
@@ -1333,11 +1472,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         ReplyToMessageCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Копирует основной номер выбранного контакта в буфер обмена.</summary>
+    /// <summary>Copies the primary number of the selected contact to the clipboard.</summary>
     [RelayCommand]
     private void CopyPhone() => CopyToClipboardRequested?.Invoke(this, SelectedContact?.PrimaryMobile ?? string.Empty);
 
-    /// <summary>Копирует все данные выбранного контакта (поля разделены двумя переносами строки).</summary>
+    /// <summary>Copies all data of the selected contact (fields separated by two line breaks).</summary>
     [RelayCommand]
     private void CopyContactData()
     {
@@ -1351,14 +1490,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         StatusText = Loc.T("Данные контакта «{0}» скопированы", SelectedContact.EffectiveDisplayName);
     }
 
-    /// <summary>Запрос на копирование в буфер обмена (выполняет представление).</summary>
+    /// <summary>Clipboard copy request (performed by the view).</summary>
     public event EventHandler<string>? CopyToClipboardRequested;
 
-    /// <summary>Открывать карточку по клику (из настроек).</summary>
+    /// <summary>Open the card on click (from settings).</summary>
     public bool OpenCardOnRowClick => _services.Settings.Behaviour.OpenCardOnRowClick;
 
     /// <summary>
-    /// Импорт контактов из перетащенных файлов (vCard/CSV).
+    /// Importing contacts from dropped files (vCard/CSV).
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanUseDevice))]
     private async Task ImportFilesAsync(string[]? paths)
@@ -1406,7 +1545,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private bool CanEditContact() => CanUseDevice() && IsContactsModule && SelectedContact is not null;
 
-    partial void OnSelectedContactChanged(Contact? value) => EditContactCommand.NotifyCanExecuteChanged();
+    partial void OnSelectedContactChanged(Contact? value)
+    {
+        EditContactCommand.NotifyCanExecuteChanged();
+        DialContactCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private async Task DeleteAsync()
@@ -1500,7 +1643,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         ActiveModuleTitle = item.Title;
 
-        // Запоминаем раздел, чтобы при следующем запуске открыть его же.
+        // Remember the section so that the next launch opens the same one.
         var settings = _services.Settings;
         if (!string.Equals(settings.Behaviour.LastModule, item.Key, StringComparison.Ordinal))
         {
@@ -1520,17 +1663,35 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             ApplyFilters();
             if (ActiveModule == DataModule.Files)
             {
-                // Без телефона каталог не прочитать — показываем подсказку в обозревателе.
+                // Without a phone the directory cannot be read — show a hint in the browser.
                 Files.StatusText = Loc.T("Нет соединения с телефоном.");
             }
 
             return;
         }
 
+        // The section is already loaded — filter only, without re-reading from the phone.
+        // A full re-read stays behind the "Refresh" and "Synchronize" buttons.
+        var alreadyLoaded = ActiveModule switch
+        {
+            DataModule.Contacts => _allContacts.Count > 0,
+            DataModule.Calls => _allCalls.Count > 0,
+            DataModule.Messages => _allMessages.Count > 0,
+            DataModule.Bookmarks => _allBookmarks.Count > 0,
+            DataModule.Events => _allEvents.Count > 0,
+            _ => false
+        };
+
+        if (alreadyLoaded)
+        {
+            ApplyFilters();
+            return;
+        }
+
         await RefreshAsync().ConfigureAwait(true);
     }
 
-    /// <summary>Переключает язык из меню «Вид → Язык».</summary>
+    /// <summary>Switches the language from the "View → Language" menu.</summary>
     [RelayCommand]
     private void ApplyLanguage(string? code)
     {
@@ -1544,12 +1705,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _services.ApplySettings(settings);
     }
 
-    /// <summary>Язык интерфейса сменился: пересобираем тексты, собранные в коде.</summary>
+    /// <summary>The interface language changed: texts built in code are rebuilt.</summary>
     private void OnLanguageChanged()
     {
         var activeKey = ActiveSidebarItem?.Key;
 
-        // Заголовки вариантов скина/схемы — это тоже текст; обновляем списки.
+        // The skin/scheme option captions are text too; the lists are refreshed.
         RebuildSidebar();
 
         if (activeKey is not null && FindSidebarItem(activeKey) is { } restored)
@@ -1565,7 +1726,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         UpdateConnectionUi();
 
-        // Пересобираем счётчики в пересозданных пунктах сайдбара.
+        // Rebuild the counters in the recreated sidebar items.
         UpdateCounts();
         StatusText = Loc.T("Готово");
     }
@@ -1635,7 +1796,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Пересобирает сетку месяца из уже загруженных событий.</summary>
+    /// <summary>Rebuilds the month grid from the already loaded events.</summary>
     public void RebuildCalendar()
     {
         CalendarMonthTitle = _calendarMonth.ToString("MMMM yyyy",
@@ -1650,7 +1811,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 .ToList());
 
         var firstOfMonth = new DateTime(_calendarMonth.Year, _calendarMonth.Month, 1);
-        var offset = ((int)firstOfMonth.DayOfWeek + 6) % 7; // понедельник = 0
+        var offset = ((int)firstOfMonth.DayOfWeek + 6) % 7; // Monday = 0
         var start = firstOfMonth.AddDays(-offset);
         var today = DateTime.Today;
 
@@ -1658,7 +1819,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var week = 0;
         var cursor = start;
 
-        // Шесть недель — столько строк в месячном виде MPE.
+        // Six weeks — that is how many rows the MPE month view has.
         for (var row = 0; row < 6; row++)
         {
             var days = new List<CalendarDayCell>(7);
@@ -1713,14 +1874,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleCalendarView() => IsCalendarMonthView = !IsCalendarMonthView;
 
-    /// <summary>Новое событие (кнопка в календаре или меню).</summary>
+    /// <summary>New event (button in the calendar or the menu).</summary>
     [RelayCommand]
     private async Task AddEventAsync()
     {
         await AddEventOnAsync(DateTime.Today).ConfigureAwait(true);
     }
 
-    /// <summary>Новое событие на конкретный день (двойной щелчок по ячейке месяца).</summary>
+    /// <summary>New event on a specific day (double click on a month cell).</summary>
     [RelayCommand]
     private async Task AddEventOnAsync(DateTime? date)
     {
@@ -1783,7 +1944,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private Task OpenAboutAsync() => _windows.ShowAboutAsync();
 
-    /// <summary>Обозреватель файлов телефона (как в MyPhoneExplorer).</summary>
+    /// <summary>Phone file browser (as in MyPhoneExplorer).</summary>
     [RelayCommand]
     private Task OpenFileBrowserAsync() => _windows.ShowFileBrowserAsync();
 
@@ -1816,7 +1977,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         SelectedSkin = SkinOptions.FirstOrDefault(s => s.Id == skinId) ?? SkinOptions[0];
     }
 
-    /// <summary>Экспорт контактов в vCard.</summary>
+    /// <summary>Exports contacts to vCard.</summary>
     [RelayCommand]
     private async Task BackupVCardAsync()
     {
@@ -1826,7 +1987,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var suggested = $"contacts-{DateTime.Now:yyyy-MM-dd}.vcf";
+        var suggested = $"ADBPE-contacts-{DateTime.Now:yyyy-MM-dd}.vcf";
         var path = await _services.Dialogs
             .PickSaveFileAsync(Loc.T("Сохранить резервную копию (vCard)"), suggested, "vCard", "vcf")
             .ConfigureAwait(true);
@@ -1850,7 +2011,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Экспорт контактов в CSV (для Excel).</summary>
+    /// <summary>Exports contacts to CSV (for Excel).</summary>
     [RelayCommand]
     private async Task BackupCsvAsync()
     {
@@ -1860,7 +2021,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var suggested = $"contacts-{DateTime.Now:yyyy-MM-dd}.csv";
+        var suggested = $"ADBPE-contacts-{DateTime.Now:yyyy-MM-dd}.csv";
         var path = await _services.Dialogs
             .PickSaveFileAsync(Loc.T("Сохранить резервную копию (CSV)"), suggested, "CSV", "csv")
             .ConfigureAwait(true);
@@ -1884,7 +2045,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Импорт контактов из vCard/CSV на телефон.</summary>
+    /// <summary>Imports contacts from vCard/CSV to the phone.</summary>
     [RelayCommand(CanExecute = nameof(CanUseDevice))]
     private async Task RestoreBackupAsync()
     {
@@ -1905,7 +2066,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await ImportContactsFromFileAsync(path, askConfirmation: true).ConfigureAwait(true);
     }
 
-    /// <summary>Читает файл контактов и создаёт их на телефоне.</summary>
+    /// <summary>Reads a contacts file and creates those contacts on the phone.</summary>
     private async Task ImportContactsFromFileAsync(string path, bool askConfirmation)
     {
         if (_session.Contacts is null)
@@ -1995,7 +2156,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _services.ApplySettings(settings);
     }
 
-    /// <summary>Копирует текст последней ошибки в буфер обмена — можно переслать без скриншота.</summary>
+    /// <summary>Copies the last error text to the clipboard — it can be forwarded without a screenshot.</summary>
     [RelayCommand]
     private async Task CopyLastErrorAsync()
     {
@@ -2014,7 +2175,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             .ConfigureAwait(true);
     }
 
-    /// <summary>Показывает журнал ошибок целиком (файл errors.log).</summary>
+    /// <summary>Shows the full error log (errors.log file).</summary>
     [RelayCommand]
     private async Task ShowErrorLogAsync()
     {
@@ -2027,13 +2188,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        // Последние 8000 символов — достаточно, чтобы понять причину.
+        // The last 8000 characters are enough to understand the cause.
         var trimmed = text.Length > 8000 ? text[^8000..] : text;
         await _services.Dialogs.ShowMessageAsync(Loc.T("Журнал ошибок: {0}", ErrorLog.FilePath), trimmed)
             .ConfigureAwait(true);
     }
 
-    /// <summary>Показать в файловом менеджере каталог настроек (полезно для диагностики).</summary>
+    /// <summary>Reveals the settings directory in the file manager (useful for diagnostics).</summary>
     [RelayCommand]
     private async Task OpenSettingsFolderAsync()
     {
@@ -2050,10 +2211,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void Exit() => Environment.Exit(0);
 
-    /// <summary>Доступ к настройкам для окна параметров.</summary>
+    /// <summary>Access to settings for the settings window.</summary>
     public AppServices Services => _services;
 
-    /// <summary>Данные, которые нужны окну мультисинхронизации.</summary>
+    /// <summary>Data needed by the multi-sync window.</summary>
     public IReadOnlyList<Contact> AllContacts => _allContacts;
 
     public IReadOnlyList<ContactGroup> Groups => _groups;

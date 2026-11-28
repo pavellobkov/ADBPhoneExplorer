@@ -3,18 +3,18 @@ using ADBPhoneExplorer.Core.Localization;
 namespace ADBPhoneExplorer.Core.Android;
 
 /// <summary>
-/// Классификация источников контактов: записная книжка телефона или стороннее приложение.
+/// Classification of contact sources: the phone's address book or a third-party app.
 /// </summary>
 /// <remarks>
-/// Android хранит контакты в «аккаунтах» (raw_contacts.account_type). Записная книжка —
-/// это локальный аккаунт телефона (у Samsung <c>vnd.sec.contact.phone</c>), SIM, а также
-/// облачные адресные книги (Google, Exchange), которые штатное приложение контактов
-/// показывает как обычные контакты. Аккаунты приложений (Telegram, WhatsApp, Viber, Meet…)
-/// используют в качестве типа имя своего пакета — их и скрываем по умолчанию.
+/// Android stores contacts in «accounts» (raw_contacts.account_type). The address book is
+/// the phone's local account (on Samsung <c>vnd.sec.contact.phone</c>), the SIM, as well as
+/// cloud address books (Google, Exchange) that the stock contacts app
+/// shows as ordinary contacts. App accounts (Telegram, WhatsApp, Viber, Meet…)
+/// use their package name as the type — those are hidden by default.
 /// </remarks>
 public static class ContactAccountClassifier
 {
-    /// <summary>Типы аккаунтов, которые считаются записной книжкой телефона.</summary>
+    /// <summary>Account types that are considered the phone's address book.</summary>
     private static readonly string[] PhoneBookTypes =
     {
         "vnd.sec.contact.phone",
@@ -29,7 +29,7 @@ public static class ContactAccountClassifier
         "local"
     };
 
-    /// <summary>Известные приложения, контакты которых не входят в записную книжку.</summary>
+    /// <summary>Known apps whose contacts are not part of the address book.</summary>
     private static readonly string[] KnownAppTypes =
     {
         "org.telegram.messenger",
@@ -46,13 +46,13 @@ public static class ContactAccountClassifier
         "org.thoughtcrime.securesms"
     };
 
-    /// <summary>true, если аккаунт — записная книжка телефона.</summary>
+    /// <summary>true if the account is the phone's address book.</summary>
     public static bool IsPhoneBook(string? accountType)
     {
         var type = accountType?.Trim();
         if (string.IsNullOrEmpty(type))
         {
-            // Локальные контакты без аккаунта — это и есть записная книжка.
+            // Local contacts without an account are the address book itself.
             return true;
         }
 
@@ -64,16 +64,16 @@ public static class ContactAccountClassifier
             }
         }
 
-        // Локальные аккаунты вендоров: *local, *.local, vnd.sec.contact.*
+        // Vendor local accounts: *local, *.local, vnd.sec.contact.*
         return type.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
                type.EndsWith("contact.local", StringComparison.OrdinalIgnoreCase) ||
                type.StartsWith("vnd.sec.contact.phone", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>true, если аккаунт принадлежит приложению (Telegram, WhatsApp, Viber…).</summary>
+    /// <summary>true if the account belongs to an app (Telegram, WhatsApp, Viber…).</summary>
     public static bool IsAppAccount(string? accountType) => !IsPhoneBook(accountType);
 
-    /// <summary>Понятное название источника для интерфейса.</summary>
+    /// <summary>Human-readable source name for the UI.</summary>
     public static string Describe(string? accountType)
     {
         var type = accountType?.Trim();
@@ -95,7 +95,7 @@ public static class ContactAccountClassifier
             return Loc.T("Записная книжка телефона");
         }
 
-        // Неизвестный тип — показываем как есть, чтобы было понятно, откуда контакт.
+        // Unknown type — show it as is so it is clear where the contact comes from.
         return type;
     }
 

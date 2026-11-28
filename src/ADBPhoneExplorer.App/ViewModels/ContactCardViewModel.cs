@@ -9,10 +9,10 @@ using ADBPhoneExplorer.Core.Services;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Строка карточки: подпись типа и значение.</summary>
+/// <summary>Card row: the type caption and the value.</summary>
 public sealed record DetailRow(string Kind, string Value);
 
-/// <summary>Модель представления карточки контакта (открывается по клику в списке).</summary>
+/// <summary>The view model of the contact card (opened by clicking an entry in the list).</summary>
 public sealed partial class ContactCardViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -41,17 +41,17 @@ public sealed partial class ContactCardViewModel : ViewModelBase
         _ = LoadPhotoAsync();
     }
 
-    /// <summary>Карточка просит закрыться и сообщает, что делать дальше.</summary>
+    /// <summary>The card asks to be closed and reports what to do next.</summary>
     public event EventHandler<ContactCardAction>? ActionRequested;
 
-    /// <summary>Текст для буфера обмена (копирование выполняет окно).</summary>
+    /// <summary>The text for the clipboard (copying is done by the window).</summary>
     public event EventHandler<string>? CopyRequested;
 
-    /// <summary>Копировать только ФИО.</summary>
+    /// <summary>Copy only the full name.</summary>
     [RelayCommand]
     private void CopyName() => CopyRequested?.Invoke(this, Core.ImportExport.ContactTextFormatter.Name(Contact));
 
-    /// <summary>Копировать все данные контакта (поля разделены двумя переносами строки).</summary>
+    /// <summary>Copy all contact data (the fields are separated by two line breaks).</summary>
     [RelayCommand]
     private void CopyAllData() =>
         CopyRequested?.Invoke(this, Core.ImportExport.ContactTextFormatter.AllData(Contact));
@@ -129,13 +129,13 @@ public sealed partial class ContactCardViewModel : ViewModelBase
     [ObservableProperty]
     private string _statusText = string.Empty;
 
-    /// <summary>Сообщение о фото: почему не показывается (например, прошивка закрывает BLOB).</summary>
+    /// <summary>A message about the photo: why it is not shown (for example, the firmware blocks the BLOB).</summary>
     [ObservableProperty]
     private string _photoStatus = string.Empty;
 
     private Bitmap? _photo;
 
-    /// <summary>Фото контакта (если удалось скачать с телефона).</summary>
+    /// <summary>The contact photo (if it was downloaded from the phone).</summary>
     public Bitmap? Photo
     {
         get => _photo;
@@ -148,7 +148,7 @@ public sealed partial class ContactCardViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Загружает фото: сначала локальный кеш, затем выгрузка с телефона.</summary>
+    /// <summary>Loads the photo: the local cache first, then a download from the phone.</summary>
     private async Task LoadPhotoAsync()
     {
         var photos = _services.Session.Photos;
@@ -159,10 +159,11 @@ public sealed partial class ContactCardViewModel : ViewModelBase
 
         try
         {
-            var cached = photos.FindCachedPhoto(Contact.RawContactId);
+            var cached = photos.TryLoadCachedPhoto(Contact.RawContactId);
             if (cached is not null)
             {
-                Photo = new Bitmap(cached);
+                using var cachedStream = new MemoryStream(cached);
+                Photo = new Bitmap(cachedStream);
                 return;
             }
 
@@ -182,18 +183,18 @@ public sealed partial class ContactCardViewModel : ViewModelBase
         }
         catch (Exception)
         {
-            // Отсутствие фото — не ошибка: карточка просто покажет инициалы.
+            // A missing photo is not an error: the card will simply show the initials.
         }
     }
 
-    /// <summary>Форма редактирования внутри карточки (создаётся по кнопке «Редактировать»).</summary>
+    /// <summary>The edit form inside the card (created by the "Edit" button).</summary>
     [ObservableProperty]
     private ContactEditorViewModel? _editor;
 
     [ObservableProperty]
     private bool _isEditing;
 
-    /// <summary>Открывает редактирование прямо в карточке — можно менять и добавлять поля.</summary>
+    /// <summary>Opens editing right in the card — fields can be changed and added.</summary>
     [RelayCommand]
     private async Task EditAsync()
     {
@@ -226,7 +227,7 @@ public sealed partial class ContactCardViewModel : ViewModelBase
         {
             if (saved)
             {
-                // Сохранено — просим список обновиться и закрываем карточку.
+                // Saved — ask the list to refresh and close the card.
                 ActionRequested?.Invoke(this, ContactCardAction.Changed);
                 return;
             }
@@ -250,8 +251,8 @@ public sealed partial class ContactCardViewModel : ViewModelBase
     private void Close() => ActionRequested?.Invoke(this, ContactCardAction.None);
 
     /// <summary>
-    /// Просит открыть окно SMS. Само окно откроет вызывающая сторона —
-    /// иначе получится вложенный модальный диалог, который Avalonia не покажет.
+    /// Asks to open the SMS window. The caller opens the window itself —
+    /// otherwise there would be a nested modal dialog, which Avalonia does not display.
     /// </summary>
     [RelayCommand]
     private async Task SendSmsAsync()
@@ -266,7 +267,7 @@ public sealed partial class ContactCardViewModel : ViewModelBase
         ActionRequested?.Invoke(this, ContactCardAction.SendSms);
     }
 
-    /// <summary>Сохраняет фото контакта на диск (аналог «Экспорт фото»).</summary>
+    /// <summary>Saves the contact photo to disk (the "Export photo" equivalent).</summary>
     [RelayCommand]
     private async Task SavePhotoAsync()
     {
@@ -301,7 +302,7 @@ public sealed partial class ContactCardViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Записывает фото контакта через vCard-импорт на телефоне.</summary>
+    /// <summary>Writes the contact photo via a vCard import on the phone.</summary>
     [RelayCommand]
     private async Task ImportPhotoAsync()
     {
@@ -348,7 +349,7 @@ public sealed partial class ContactCardViewModel : ViewModelBase
     }
 }
 
-/// <summary>Модель представления окна «Написать SMS».</summary>
+/// <summary>The view model of the "Write SMS" window.</summary>
 public sealed partial class SmsComposeViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -378,8 +379,8 @@ public sealed partial class SmsComposeViewModel : ViewModelBase
     private string _statusText = string.Empty;
 
     /// <summary>
-    /// Отправлять сразу, без ручного нажатия «Отправить» на телефоне:
-    /// приложение открывает окно сообщения, находит кнопку и нажимает её.
+    /// Send immediately, without manually pressing "Send" on the phone:
+    /// the application opens the message window, finds the button and presses it.
     /// </summary>
     [ObservableProperty]
     private bool _sendImmediately = true;
@@ -413,7 +414,7 @@ public sealed partial class SmsComposeViewModel : ViewModelBase
         {
             if (!SendImmediately)
             {
-                // Простой путь: открываем окно сообщения с текстом — отправляет пользователь.
+                // Simple path: open the message window with the text — the user sends it.
                 await messages.ComposeSmsAsync(Number.Trim(), Text).ConfigureAwait(true);
                 StatusText = Loc.T("Окно сообщения открыто на телефоне.");
                 await _services.Dialogs.ShowMessageAsync(Loc.T("Написать SMS"),

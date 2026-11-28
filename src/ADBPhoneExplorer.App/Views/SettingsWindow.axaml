@@ -20,8 +20,11 @@
     </Grid>
 
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
-      <TextBlock Text="{Binding SettingsPath}" Classes="muted" FontSize="11" VerticalAlignment="Center"
-                 TextWrapping="Wrap" MaxWidth="520" />
+      <StackPanel VerticalAlignment="Center" Spacing="1">
+        <TextBlock Text="{Binding SettingsFolder}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxWidth="520" />
+        <TextBlock Text="{Binding SettingsPath}" Classes="muted" FontSize="10.5" VerticalAlignment="Center"
+                   TextWrapping="Wrap" MaxWidth="520" />
+      </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
         <Button Content="{loc:Tr 'Отмена'}" Command="{Binding CancelCommand}" MinWidth="110" />
         <Button Content="{loc:Tr 'Сохранить'}" Classes="primary" Command="{Binding SaveCommand}" MinWidth="110" IsDefault="True" />
@@ -48,7 +51,7 @@
       <ScrollViewer Grid.Column="2">
         <StackPanel Margin="6,0,10,10">
 
-          <!-- ===================== Соединение ===================== -->
+          <!-- ===================== Connection ===================== -->
           <StackPanel Spacing="12" IsVisible="{Binding IsConnectionSection}">
             <TextBlock Text="{loc:Tr 'Способ подключения'}" Classes="section" />
             <Border Classes="card">
@@ -102,7 +105,7 @@
             </Border>
           </StackPanel>
 
-          <!-- ===================== Запуск ===================== -->
+          <!-- ===================== Startup ===================== -->
           <StackPanel Spacing="12" IsVisible="{Binding IsStartupSection}">
             <TextBlock Text="{loc:Tr 'При запуске приложения'}" Classes="section" />
             <Border Classes="card">
@@ -125,7 +128,7 @@
             </Border>
           </StackPanel>
 
-          <!-- ===================== Внешний вид ===================== -->
+          <!-- ===================== Appearance ===================== -->
           <StackPanel Spacing="12" IsVisible="{Binding IsAppearanceSection}">
             <TextBlock Text="{loc:Tr 'Язык интерфейса'}" Classes="section" />
             <Border Classes="card">
@@ -192,7 +195,7 @@
             </Border>
           </StackPanel>
 
-          <!-- ===================== Поведение ===================== -->
+          <!-- ===================== Behavior ===================== -->
           <StackPanel Spacing="12" IsVisible="{Binding IsBehaviourSection}">
             <TextBlock Text="{loc:Tr 'При работе с контактами'}" Classes="section" />
             <Border Classes="card">
@@ -209,6 +212,20 @@
                 <CheckBox Content="{loc:Tr 'Показывать значок в области уведомлений'}" IsChecked="{Binding ShowTrayIcon}" />
                 <CheckBox Content="{loc:Tr 'Всплывающие уведомления о входящих звонках и SMS'}" IsChecked="{Binding ShowNotifications}" />
               </StackPanel>
+            </Border>
+
+            <TextBlock Text="{loc:Tr 'Колонки таблицы контактов'}" Classes="section" />
+            <Border Classes="card">
+              <WrapPanel>
+                <CheckBox Content="{loc:Tr 'Имя'}" IsChecked="{Binding ShowColumnName}" Margin="0,0,18,6" />
+                <CheckBox Content="{loc:Tr 'Мобильный'}" IsChecked="{Binding ShowColumnMobile}" Margin="0,0,18,6" />
+                <CheckBox Content="{loc:Tr 'Мобильный 2'}" IsChecked="{Binding ShowColumnMobile2}" Margin="0,0,18,6" />
+                <CheckBox Content="{loc:Tr 'Домашний'}" IsChecked="{Binding ShowColumnHome}" Margin="0,0,18,6" />
+                <CheckBox Content="{loc:Tr 'Рабочий'}" IsChecked="{Binding ShowColumnWork}" Margin="0,0,18,6" />
+                <CheckBox Content="E-mail" IsChecked="{Binding ShowColumnEmail}" Margin="0,0,18,6" />
+                <CheckBox Content="{loc:Tr 'Организация'}" IsChecked="{Binding ShowColumnOrg}" Margin="0,0,18,6" />
+                <CheckBox Content="{loc:Tr 'Источник'}" IsChecked="{Binding ShowColumnSource}" Margin="0,0,18,6" />
+              </WrapPanel>
             </Border>
 
             <Border Classes="card">

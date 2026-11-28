@@ -4,14 +4,14 @@ using Avalonia.Media;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Пункт боковой панели (категория данных телефона).</summary>
+/// <summary>A sidebar item (a category of phone data).</summary>
 public sealed partial class SidebarItem : ObservableObject
 {
     public required string Key { get; init; }
 
     public required string Title { get; init; }
 
-    /// <summary>Иконка пункта (геометрия Path).</summary>
+    /// <summary>The item icon (Path geometry).</summary>
     public Geometry? Icon { get; init; }
 
     [ObservableProperty]
@@ -20,7 +20,7 @@ public sealed partial class SidebarItem : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
-    /// <summary>Команда выбора пункта — назначается главной моделью представления.</summary>
+    /// <summary>The item selection command — assigned by the main view model.</summary>
     public IRelayCommand? SelectCommand { get; set; }
 
     public string CountText => Count > 0 ? Count.ToString() : string.Empty;
@@ -28,7 +28,7 @@ public sealed partial class SidebarItem : ObservableObject
     partial void OnCountChanged(int value) => OnPropertyChanged(nameof(CountText));
 }
 
-/// <summary>Группа пунктов боковой панели — «аккордеон».</summary>
+/// <summary>A group of sidebar items — an "accordion".</summary>
 public sealed partial class SidebarGroup : ObservableObject
 {
     public required string Title { get; init; }
@@ -41,19 +41,19 @@ public sealed partial class SidebarGroup : ObservableObject
     private bool _isExpanded = true;
 }
 
-/// <summary>Вариант скина для меню «Вид → Тема оформления».</summary>
+/// <summary>A skin option for the "View → Theme" menu.</summary>
 public sealed record SkinOption(string Id, string Name)
 {
     public override string ToString() => Name;
 }
 
-/// <summary>Вариант языка интерфейса.</summary>
+/// <summary>An interface language option.</summary>
 public sealed record LanguageOption(string Code, string Name)
 {
     public override string ToString() => Name;
 }
 
-/// <summary>Вариант схемы оформления.</summary>
+/// <summary>A color scheme option.</summary>
 public sealed record FlavourOption(string Name, Core.Settings.ThemeFlavour Value)
 {
     public override string ToString() => Name;

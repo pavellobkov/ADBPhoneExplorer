@@ -11,8 +11,8 @@ using ADBPhoneExplorer.Core.Services;
 namespace ADBPhoneExplorer.App.Services;
 
 /// <summary>
-/// Значок в области уведомлений (системный трей): цветной, когда телефон подключён,
-/// и чёрно-белый, когда связи нет.
+/// Icon in the notification area (system tray): colored when a phone is connected,
+/// and black-and-white when there is no connection.
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
@@ -29,13 +29,20 @@ public sealed class TrayIconService : IDisposable
     private bool _alertActive;
     private string? _alertMessage;
 
+    // What has already been sent to the tray: re-assigning the same values makes
+    // Cinnamon/xapp re-request the icon over DBus (in the shell log — a stream of
+    // "Icon or image seems out of sync" messages), and with a busy UI thread this hangs the desktop.
+    private WindowIcon? _appliedIcon;
+    private string? _appliedToolTip;
+    private bool? _appliedAlert;
+
     public TrayIconService(AppServices services, MainWindowViewModel viewModel)
     {
         _services = services;
         _viewModel = viewModel;
     }
 
-    /// <summary>Создаёт значок и подписывается на изменения состояния соединения.</summary>
+    /// <summary>Creates the icon and subscribes to connection state changes.</summary>
     public void Initialize()
     {
         if (_trayIcon is not null)
@@ -62,14 +69,14 @@ public sealed class TrayIconService : IDisposable
         }
         catch (Exception)
         {
-            // В headless-режиме и в сессиях без appindicator трей недоступен —
-            // приложение продолжает работать без значка.
+            // In headless mode and in sessions without appindicator the tray is unavailable —
+            // the application keeps working without the icon.
             _trayIcon = null;
             return;
         }
 
-        // События соединения приходят из фоновых потоков ADB-клиента, а TrayIcon —
-        // объект UI: любые изменения только через диспетчер, иначе Avalonia выбрасывает
+        // Connection events come from the ADB client's background threads, while TrayIcon is
+        // a UI object: change it only through the dispatcher, otherwise Avalonia throws
         // «Call from invalid thread».
         _services.Session.StateChanged += (_, _) => PostUpdateState();
         Localizer.Instance.LanguageChanged += (_, _) => PostRebuildMenu();
@@ -77,7 +84,7 @@ public sealed class TrayIconService : IDisposable
         UpdateState();
     }
 
-    /// <summary>Показывает/скрывает значок (настройка «Значок в области уведомлений»).</summary>
+    /// <summary>Shows/hides the icon (the "Icon in the notification area" setting).</summary>
     public void SetEnabled(bool enabled)
     {
         if (_trayIcon is null)
@@ -93,10 +100,10 @@ public sealed class TrayIconService : IDisposable
         _trayIcon.IsVisible = enabled;
     }
 
-    /// <summary>Ставит обновление значка в очередь UI-потока.</summary>
+    /// <summary>Queues the icon update on the UI thread.</summary>
     private void PostUpdateState() => Dispatcher.UIThread.Post(UpdateState);
 
-    /// <summary>Ставит пересборку меню значка в очередь UI-потока.</summary>
+    /// <summary>Queues rebuilding of the icon menu on the UI thread.</summary>
     private void PostRebuildMenu() => Dispatcher.UIThread.Post(() =>
     {
         BuildMenu();
@@ -116,7 +123,7 @@ public sealed class TrayIconService : IDisposable
         show.Click += (_, _) => Dispatcher.UIThread.Post(ShowMainWindow);
         menu.Add(show);
 
-        // Последнее уведомление (SMS или звонок) — видно в меню значка.
+        // The last notification (SMS or call) — visible in the icon menu.
         var last = new NativeMenuItem(Loc.T("Последнее уведомление"))
         {
             IsEnabled = false,
@@ -175,33 +182,32 @@ public sealed class TrayIconService : IDisposable
     }
 
     /// <summary>
-    /// Включает «тревожный» режим значка (красный) — например, при входящем звонке
-    /// или новом сообщении. Через заданное время возвращается обычный цвет.
+    /// Enables the "alert" icon mode (red) — for example, on an incoming call
+    /// or a new message. The normal color comes back after the given time.
     /// </summary>
     public void SetAlert(bool active, string? message = null)
     {
+        var nextMessage = !active ? null : string.IsNullOrWhiteSpace(message) ? _alertMessage : message;
+
+        // Nothing changed — leave the tray alone (and do not pester the shell over DBus).
+        if (active == _appliedAlert && string.Equals(nextMessage, _alertMessage, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         _alertActive = active;
-
-        if (!string.IsNullOrWhiteSpace(message))
-        {
-            _alertMessage = message;
-        }
-
-        if (!active)
-        {
-            _alertMessage = null;
-        }
+        _alertMessage = nextMessage;
 
         UpdateState();
 
-        // Текст уведомления попадает во всплывающую подсказку и в меню значка.
+        // The notification text goes into the tooltip and into the icon menu.
         if (message is not null || !active)
         {
             PostRebuildMenu();
         }
     }
 
-    /// <summary>Текст последнего уведомления (для проверок в инструментах).</summary>
+    /// <summary>The text of the last notification (for checks in the tools).</summary>
     public string? AlertMessage => _alertMessage;
 
     private void UpdateState()
@@ -211,7 +217,7 @@ public sealed class TrayIconService : IDisposable
             return;
         }
 
-        // На случай вызова не из UI-потока: переключаемся на диспетчер.
+        // In case of a call from outside the UI thread: switch to the dispatcher.
         if (!Dispatcher.UIThread.CheckAccess())
         {
             PostUpdateState();
@@ -221,26 +227,40 @@ public sealed class TrayIconService : IDisposable
         try
         {
             var connected = _services.Session.State == ConnectionState.Connected;
-            _trayIcon.Icon = _alertActive && connected
+            var nextIcon = _alertActive && connected
                 ? _alertIcon
                 : connected ? _connectedIcon : _disconnectedIcon;
 
             var device = _services.Session.Transport?.DisplayName;
-            _trayIcon.ToolTipText = _alertActive && !string.IsNullOrEmpty(_alertMessage)
+            var nextToolTip = _alertActive && !string.IsNullOrEmpty(_alertMessage)
                 ? _alertMessage
                 : connected
                     ? Loc.T("ADB Phone Explorer — подключено: {0}", device ?? "Android")
                     : Loc.T("ADB Phone Explorer — телефон не подключён");
+
+            if (!ReferenceEquals(nextIcon, _appliedIcon))
+            {
+                _appliedIcon = nextIcon;
+                _trayIcon.Icon = nextIcon;
+            }
+
+            if (!string.Equals(nextToolTip, _appliedToolTip, StringComparison.Ordinal))
+            {
+                _appliedToolTip = nextToolTip;
+                _trayIcon.ToolTipText = nextToolTip;
+            }
+
+            _appliedAlert = _alertActive;
         }
         catch (Exception)
         {
-            // Значок — не критичная часть: любые проблемы с ним не должны ронять приложение.
+            // The icon is not a critical part: any problems with it must not crash the application.
         }
     }
 
     /// <summary>
-    /// Рисует значок 32×32: скруглённый квадрат и контур телефона.
-    /// Подключено — акцентный цвет скина, не подключено — оттенки серого.
+    /// Draws a 32×32 icon: a rounded square and a phone outline.
+    /// Connected — the skin's accent color, not connected — shades of grey.
     /// </summary>
     private WindowIcon CreateIcon(bool connected, bool alert = false)
     {
@@ -265,11 +285,11 @@ public sealed class TrayIconService : IDisposable
             var rect = new Rect(1.5, 1.5, size - 3, size - 3);
             context.DrawRectangle(background, border, rect, 8, 8);
 
-            // Телефон рисуем в системе координат 24×24, масштабируя под 32×32.
+            // Draw the phone in a 24×24 coordinate system, scaled to 32×32.
             var scale = size / 24.0;
             using (context.PushTransform(Matrix.CreateScale(scale, scale)))
             {
-                // Смещение центра: фигура занимает 6..18 по X и 3..21 по Y.
+                // Center offset: the shape spans 6..18 in X and 3..21 in Y.
                 using (context.PushTransform(Matrix.CreateTranslation(0, 0)))
                 {
                     context.DrawGeometry(null, new Pen(glyph, 1.6), PhoneGeometry);

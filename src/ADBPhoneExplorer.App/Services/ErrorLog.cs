@@ -4,8 +4,8 @@ using ADBPhoneExplorer.Core.Settings;
 namespace ADBPhoneExplorer.App.Services;
 
 /// <summary>
-/// Журнал ошибок приложения: складывает текст ошибок в файл, чтобы его можно было
-/// скопировать или переслать словами, а не скриншотом.
+/// Application error log: collects error texts into a file so that they can be
+/// copied or forwarded as words instead of a screenshot.
 /// </summary>
 public static class ErrorLog
 {
@@ -13,13 +13,13 @@ public static class ErrorLog
 
     private static readonly object Sync = new();
 
-    /// <summary>Путь к файлу журнала ошибок.</summary>
+    /// <summary>Path to the error log file.</summary>
     public static string FilePath => Path.Combine(SettingsStore.DefaultDirectory, "errors.log");
 
-    /// <summary>Последняя ошибка (для пункта меню «Копировать последнюю ошибку»).</summary>
+    /// <summary>The last error (for the "Copy last error" menu item).</summary>
     public static string? LastError { get; private set; }
 
-    /// <summary>Записывает ошибку в журнал и запоминает её текст.</summary>
+    /// <summary>Writes the error to the log and remembers its text.</summary>
     public static void Record(string title, string message)
     {
         var text = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} — {title}{Environment.NewLine}{message}";
@@ -36,7 +36,7 @@ public static class ErrorLog
                     Directory.CreateDirectory(directory);
                 }
 
-                // Не даём журналу расти бесконечно.
+                // Do not let the log grow indefinitely.
                 if (File.Exists(FilePath) && new FileInfo(FilePath).Length > MaxFileSize)
                 {
                     File.Delete(FilePath);
@@ -47,12 +47,12 @@ public static class ErrorLog
             }
             catch (Exception)
             {
-                // Журнал ошибок не должен сам падать.
+                // The error log must not fail itself.
             }
         }
     }
 
-    /// <summary>Читает последние записи журнала.</summary>
+    /// <summary>Reads the last log entries.</summary>
     public static string ReadAll()
     {
         try
@@ -65,10 +65,10 @@ public static class ErrorLog
         }
     }
 
-    /// <summary>Удобная обёртка для тестов и инструмента скриншотов.</summary>
+    /// <summary>Convenient wrapper for tests and the screenshot tool.</summary>
     public static void RecordForTests(string title, string message) => Record(title, message);
 
-    /// <summary>Полный текст ошибки для копирования в буфер обмена.</summary>
+    /// <summary>Full error text for copying to the clipboard.</summary>
     public static string BuildCopyText(string title, string message) =>
         $"{title}{Environment.NewLine}{Environment.NewLine}{message}";
 }

@@ -8,16 +8,16 @@ using Avalonia.Threading;
 namespace ADBPhoneExplorer.App.Views;
 
 /// <summary>
-/// Поддерживает пропорциональные ширины колонок <see cref="DataGrid"/> через явные пиксели
-/// и пересчитывает их при изменении размера таблицы.
+/// Maintains proportional <see cref="DataGrid"/> column widths via explicit pixels
+/// and recomputes them when the table is resized.
 /// </summary>
 /// <remarks>
-/// Зачем это нужно. «Звёздные» колонки DataGrid (<c>Width="1.9*"</c>) при частых ресайзах
-/// окна приводят к неустранимому циклу компоновки: Avalonia начинает заново размещать строки
-/// (в журнале — «Layout cycle detected … DataGridRowsPresenter was enqueued '10' times»),
-/// UI-поток выгорает на пересчёте тысячи строк, интерфейс перестаёт отвечать, и помогает
-/// только перезагрузка. Ширины заданы в пикселях уже в XAML.
-/// Вес колонки используется при отложенном пересчёте.
+/// Why this is needed. DataGrid "star" columns (<c>Width="1.9*"</c>) under frequent resizes
+/// of the window lead to an unbreakable layout cycle: Avalonia starts laying out the rows again
+/// (in the log — "Layout cycle detected … DataGridRowsPresenter was enqueued '10' times"),
+/// the UI thread burns out recomputing thousands of rows, the interface stops responding, and only
+/// a restart helps. The widths are already given in pixels in XAML.
+/// The column weight is used for the deferred recomputation.
 /// </remarks>
 public sealed class DataGridColumnSizer : AvaloniaObject
 {
@@ -28,15 +28,15 @@ public sealed class DataGridColumnSizer : AvaloniaObject
 
     public static void SetWeight(DataGridColumn column, double weight) => column.SetValue(WeightProperty, weight);
 
-    /// <summary>Минимальная ширина пропорциональной колонки, пиксели.</summary>
+    /// <summary>Minimum width of a proportional column, in pixels.</summary>
     private const double MinColumnWidth = 48;
 
-    /// <summary>Ширина вертикальной полосы прокрутки, если тема её не сообщила.</summary>
+    /// <summary>Width of the vertical scroll bar if the theme did not report it.</summary>
     private const double FallbackScrollBarWidth = 18;
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DataGrid, Sizer> Sizers = new();
 
-    /// <summary>Подключает пересчёт пропорций для таблицы (идемпотентно).</summary>
+    /// <summary>Enables proportion recomputation for the table (idempotent).</summary>
     public static void Attach(DataGrid? grid)
     {
         if (grid is null)
@@ -47,7 +47,7 @@ public sealed class DataGridColumnSizer : AvaloniaObject
         _ = Sizers.GetValue(grid, static g => new Sizer(g));
     }
 
-    /// <summary>Подключает пересчёт для всех таблиц в визуальном дереве.</summary>
+    /// <summary>Enables recomputation for all tables in the visual tree.</summary>
     public static void AttachAll(Visual root)
     {
         foreach (var grid in root.GetVisualDescendants().OfType<DataGrid>())
@@ -69,10 +69,10 @@ public sealed class DataGridColumnSizer : AvaloniaObject
         {
             _grid = grid;
 
-            // Живём ровно столько, сколько таблица: подписка на событие не утекает.
+            // We live exactly as long as the table: the event subscription does not leak.
             grid.PropertyChanged += (_, changed) =>
             {
-                // Размер изменился или таблицу показали (переключение раздела) — пересчитываем.
+                // The size changed or the table was shown (section switch) — recompute.
                 if (changed.Property == Layoutable.BoundsProperty ||
                     changed.Property == Layoutable.IsVisibleProperty)
                 {
@@ -144,7 +144,7 @@ public sealed class DataGridColumnSizer : AvaloniaObject
             }
         }
 
-        /// <summary>Фиксирует пропорции колонок, заданные весами в XAML.</summary>
+        /// <summary>Captures the column proportions given by weights in XAML.</summary>
         private void CaptureProportions()
         {
             if (_proportionalColumns is not null)

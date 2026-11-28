@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using ADBPhoneExplorer.App.ViewModels;
 
@@ -14,6 +15,19 @@ public partial class ContactEditorWindow : Window
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    /// <summary>Esc closes the editor without saving.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close(false);
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {

@@ -6,7 +6,7 @@ namespace ADBPhoneExplorer.App;
 
 internal static class Program
 {
-    /// <summary>Точка входа приложения.</summary>
+    /// <summary>Application entry point.</summary>
     [STAThread]
     public static void Main(string[] args)
     {
@@ -14,7 +14,7 @@ internal static class Program
 
         if (args.Contains("--headless-frame"))
         {
-            // Режим для автотестов/скриншотов: не открываем настоящее окно.
+            // Mode for automated tests/screenshots: do not open a real window.
             builder.SetupWithoutStarting();
             return;
         }
@@ -22,7 +22,7 @@ internal static class Program
         builder.StartWithClassicDesktopLifetime(args);
     }
 
-    /// <summary>Конфигурация Avalonia — используется и приложением, и инструментом скриншотов.</summary>
+    /// <summary>Avalonia configuration — used both by the application and by the screenshot tool.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()

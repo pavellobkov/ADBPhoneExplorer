@@ -1,15 +1,16 @@
 using System.Globalization;
 using System.Text;
 using ADBPhoneExplorer.Core.Abstractions;
+using ADBPhoneExplorer.Core.Localization;
 using ADBPhoneExplorer.Core.Android;
 using ADBPhoneExplorer.Core.Simulation;
 
 namespace ADBPhoneExplorer.Core.Simulation;
 
 /// <summary>
-/// Полностью автономная модель телефона: эмулирует <c>adb shell</c>, утилиту <c>content</c>
-/// и провайдер контактов Android. Нужна для демо-режима и для автотестов —
-/// позволяет проверять генерируемые команды без реального устройства.
+/// A fully autonomous phone model: it emulates <c>adb shell</c>, the <c>content</c> utility
+/// and the Android contacts provider. It is needed for the demo mode and for automated tests —
+/// it allows checking the generated commands without a real device.
 /// </summary>
 public sealed class SimulatedPhone
 {
@@ -17,41 +18,95 @@ public sealed class SimulatedPhone
     private readonly Dictionary<string, string> _props = new(StringComparer.Ordinal);
     private readonly List<string> _commandLog = new();
 
-    /// <summary>Каталог, играющий роль файловой системы телефона (/sdcard).</summary>
+    /// <summary>Directory that plays the role of the phone's file system (/sdcard).</summary>
     private readonly string _deviceRoot;
 
-    /// <summary>Каталог «файловой системы» телефона — для push/pull в демо-режиме.</summary>
+    /// <summary>The phone's «file system» directory — for push/pull in demo mode.</summary>
     public string DeviceFileSystemRoot => _deviceRoot;
 
     /// <summary>
-    /// Эмулирует прошивки (например, Samsung), которые не отдают BLOB через
-    /// <c>content read</c>: фото контакта есть, но прочитать его нельзя.
+    /// Emulates firmwares (for example Samsung) that do not expose BLOBs via
+    /// <c>content read</c>: the contact photo exists, but it cannot be read.
     /// </summary>
     public bool RejectBlobRead { get; set; }
 
-    public SimulatedPhone()
+    /// <param name="language">
+    /// Language of the demo data. Defaults to Russian so the unit tests keep stable names;
+    /// the application passes the current UI language so the demo looks native.
+    /// </param>
+    public SimulatedPhone(Language language = Language.Russian)
     {
         _deviceRoot = Path.Combine(Path.GetTempPath(), "mpe-sim-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_deviceRoot);
         CreateSchema();
         SeedData();
+        LocalizeSeed(language);
     }
 
-    /// <summary>Журнал выполненных команд (для тестов и окна диагностики).</summary>
+    /// <summary>Translates the seeded demo strings into the requested language.</summary>
+    private void LocalizeSeed(Language language)
+    {
+        if (language == Language.Russian)
+        {
+            return;
+        }
+
+        var table = DemoTexts.For(language);
+        if (table.Count == 0)
+        {
+            return;
+        }
+
+        // Fields that contain compose full names: translated word by word.
+        var nameFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "display_name", "display_name_alt", "sort_key", "data4"
+        };
+
+        foreach (var data in _tables.Values)
+        {
+            foreach (var row in data.Rows)
+            {
+                foreach (var key in row.Keys.ToList())
+                {
+                    if (row[key] is not string value || value.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (table.TryGetValue(value, out var translated))
+                    {
+                        row[key] = translated;
+                    }
+                    else if (nameFields.Contains(key))
+                    {
+                        var words = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (words.Length > 1 && words.All(word => table.ContainsKey(word)))
+                        {
+                            row[key] = string.Join(' ', words.Select(word => table[word]));
+                            row["sort_key"] = row[key];
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Log of executed commands (for tests and the diagnostics window).</summary>
     public IReadOnlyList<string> CommandLog => _commandLog;
 
-    /// <summary>Все таблицы (для проверок в тестах).</summary>
+    /// <summary>All tables (for checks in tests).</summary>
     public IReadOnlyDictionary<string, SimTable> Tables => _tables;
 
     public string Model => _props.GetValueOrDefault("ro.product.model", "Pixel 8");
 
-    /// <summary>Задать значение свойства <c>getprop</c>.</summary>
+    /// <summary>Sets the value of a <c>getprop</c> property.</summary>
     public void SetProperty(string name, string value) => _props[name] = value;
 
     // ---------------------------------------------------------------- shell --
 
     /// <summary>
-    /// Файл на «устройстве» по абсолютному пути (например /sdcard/Download/x.bin).
+    /// A file on the «device» by absolute path (for example /sdcard/Download/x.bin).
     /// </summary>
     public string DevicePath(string remotePath)
     {
@@ -61,12 +116,12 @@ public sealed class SimulatedPhone
         return full;
     }
 
-    /// <summary>Выполняет строку команды как это сделал бы <c>adb shell</c>.</summary>
+    /// <summary>Executes a command line the way <c>adb shell</c> would.</summary>
     public ShellResult Execute(string command)
     {
         _commandLog.Add(command);
 
-        // Поддержка простого редиректа в файл: "content read --uri ... > /sdcard/x.bin"
+        // Support for a simple redirect to a file: "content read --uri ... > /sdcard/x.bin"
         var (inner, redirectPath) = SplitRedirect(command);
         if (redirectPath is not null)
         {
@@ -128,8 +183,8 @@ public sealed class SimulatedPhone
                 "pm" => Pm(command, rest),
                 "settings" => Settings(command, rest),
                 "am" => Am(command, rest),
-                // input keyevent (принять/завершить звонок), input tap, input text — демо-телефон
-                // просто подтверждает выполнение.
+                // input keyevent (answer/end a call), input tap, input text — the demo phone
+                // simply acknowledges the execution.
                 "input" => new ShellResult(command, string.Empty, 0),
                 "content" => Content(command, rest),
                 "ls" => new ShellResult(command, "acct\ncache\nconfig\ndata\ndefault.prop\nsys\nsystem", 0),
@@ -142,7 +197,7 @@ public sealed class SimulatedPhone
         }
     }
 
-    /// <summary>Отделяет редирект <c>&gt; путь</c> от команды (вне кавычек).</summary>
+    /// <summary>Splits the <c>&gt; path</c> redirect off the command (outside quotes).</summary>
     private static (string Inner, string? Redirect) SplitRedirect(string command)
     {
         var quote = '\0';
@@ -176,7 +231,7 @@ public sealed class SimulatedPhone
         return (command, null);
     }
 
-    /// <summary>Возвращает BLOB-содержимое строки data (фото контакта) для <c>content read</c>.</summary>
+    /// <summary>Returns the BLOB content of a data row (contact photo) for <c>content read</c>.</summary>
     private byte[]? ReadBlob(string command)
     {
         var match = System.Text.RegularExpressions.Regex.Match(command, "content://[^\\s'\"]+");
@@ -196,7 +251,7 @@ public sealed class SimulatedPhone
         return row?.GetValueOrDefault("data15") as byte[];
     }
 
-    /// <summary>Разбирает команду на аргументы с учётом одинарных кавычек и <c>'\''</c>.</summary>
+    /// <summary>Splits a command into arguments, honoring single quotes and <c>'\''</c>.</summary>
     public static List<string> SplitCommand(string command)
     {
         var result = new List<string>();
@@ -209,7 +264,7 @@ public sealed class SimulatedPhone
             var c = command[i];
             if (c is '\'' or '"')
             {
-                // sh поддерживает и одинарные, и двойные кавычки.
+                // sh supports both single and double quotes.
                 var quote = c;
                 hasToken = true;
                 i++;
@@ -219,7 +274,7 @@ public sealed class SimulatedPhone
                     i++;
                 }
 
-                i++; // закрывающая кавычка
+                i++; // closing quote
                 continue;
             }
 
@@ -280,7 +335,7 @@ public sealed class SimulatedPhone
     {
         if (args.FirstOrDefault() == "telephony.registry")
         {
-            // Демо-телефон не звонит: состояние «нет звонка». Формат — как в Android 11+.
+            // The demo phone does not ring: the state is «no call». The format is as in Android 11+.
             return new ShellResult(command, string.Join('\n',
                 "mCallState=0",
                 "mCallIncomingNumber=",
@@ -631,11 +686,11 @@ public sealed class SimulatedPhone
                 $"{ContactsContract.DataUri}/{id.ToString(CultureInfo.InvariantCulture)}", 0);
         }
 
-        // Прочие таблицы (calls, sms, bookmarks, events, groups) — простая вставка.
+        // Other tables (calls, sms, bookmarks, events, groups) — a simple insert.
         var newId = NextId(table);
         var genericRow = new SimRow(StringComparer.OrdinalIgnoreCase) { ["_id"] = newId };
 
-        // У событий календаря провайдер сам проставляет deleted=0 — приложение фильтрует по нему.
+        // For calendar events the provider sets deleted=0 itself — the app filters on it.
         if (tableName == "events")
         {
             genericRow["deleted"] = 0L;
@@ -660,7 +715,7 @@ public sealed class SimulatedPhone
 
         if (tableName == "raw_contacts" && ToLong(values.GetValueOrDefault("deleted")) == 1)
         {
-            // Провайдер помечает контакт удалённым — для пользователя он исчезает вместе с полями.
+            // The provider marks the contact as deleted — for the user it disappears together with the fields.
             foreach (var row in targets)
             {
                 var id = ToLong(row["_id"]) ?? 0;
@@ -740,7 +795,7 @@ public sealed class SimulatedPhone
         return new ShellResult(command, "Deleted: " + targets.Count.ToString(CultureInfo.InvariantCulture), 0);
     }
 
-    /// <summary>Провайдер пересчитывает display_name контакта после изменения строки имени.</summary>
+    /// <summary>The provider recomputes the contact's display_name after the name row changes.</summary>
     private void RefreshDisplayName(long rawContactId)
     {
         var rawTable = _tables["raw_contacts"];
@@ -756,7 +811,7 @@ public sealed class SimulatedPhone
 
         if (nameRow is null)
         {
-            // Если имени нет, провайдер подставляет телефон/e-mail/организацию в display_name.
+            // If there is no name, the provider substitutes the phone/e-mail/organization into display_name.
             var fallback = _tables["data"].Rows.FirstOrDefault(d =>
                 ToLong(d["raw_contact_id"]) == rawContactId &&
                 (d.GetValueOrDefault("mimetype") as string) is ContactsContract.Mimetype.Phone
@@ -788,7 +843,7 @@ public sealed class SimulatedPhone
 
         foreach (var bind in binds)
         {
-            // Формат: column:type:value, где value может содержать ':'
+            // Format: column:type:value, where value may contain ':'
             var first = bind.IndexOf(':');
             if (first <= 0)
             {
@@ -876,7 +931,7 @@ public sealed class SimulatedPhone
 
         body = body.TrimEnd('/');
 
-        // Отделяем числовой идентификатор строки.
+        // Separate out the numeric row identifier.
         string? pathId = null;
         var segments = body.Split('/');
         if (segments.Length > 1 && long.TryParse(segments[^1], out var id))
@@ -1138,7 +1193,7 @@ public sealed class SimulatedPhone
             email: "l.ershova@example.ru", organization: "Дом культуры",
             title: "Художественный руководитель", birthday: "1969-12-31", group: "Семья");
 
-        // Контакты сторонних приложений: по умолчанию скрыты, как в MyPhoneExplorer.
+        // Contacts of third-party apps: hidden by default, as in MyPhoneExplorer.
         AddContact("Анна", "Телеграм", accountName: "234369994", accountType: "org.telegram.messenger",
             phones: new[] { ("+7 900 000-00-77", ContactsContract.PhoneType.Mobile) },
             organization: "Telegram", note: "Профиль Telegram");
@@ -1157,7 +1212,7 @@ public sealed class SimulatedPhone
         SeedEvents();
     }
 
-    /// <summary>Фото для демонстрации: маленький PNG, лежащий в data15.</summary>
+    /// <summary>Photo for the demo: a small PNG stored in data15.</summary>
     private static readonly byte[] DemoPhoto = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJUlEQVR4nGP8//8/AyWAiYFCMLwVMDIwMDAw/v//H28ImBgYGBgA5IcD/9EvJikAAAAASUVORK5CYII=");
 
@@ -1190,14 +1245,14 @@ public sealed class SimulatedPhone
         });
     }
 
-    /// <summary>Добавляет строку mimetype=photo с BLOB в data15.</summary>
+    /// <summary>Adds a mimetype=photo row with a BLOB in data15.</summary>
     private void SeedPhoto(long rawContactId)
     {
         DataRow(_tables["data"], rawContactId, ContactsContract.Mimetype.Photo,
             ContactsContract.MimetypeId.Photo, new() { ["data15"] = DemoPhoto });
     }
 
-    /// <summary>Демонстрационные файлы на «телефоне» — для обозревателя файлов.</summary>
+    /// <summary>Demo files on the «phone» — for the file browser.</summary>
     private void SeedFileSystem()
     {
         var files = new (string Path, string Content)[]
@@ -1220,7 +1275,7 @@ public sealed class SimulatedPhone
         Directory.CreateDirectory(DevicePath("/sdcard/Android/data"));
     }
 
-    /// <summary>Календари, доступные для записи событий.</summary>
+    /// <summary>Calendars available for writing events.</summary>
     private void SeedCalendars()
     {
         var calendars = new SimRow(StringComparer.OrdinalIgnoreCase)
@@ -1576,7 +1631,7 @@ public sealed class SimulatedPhone
     }
 }
 
-/// <summary>Ошибка внутри симулятора — превращается в текст, как его вернул бы провайдер Android.</summary>
+/// <summary>Error inside the simulator — turned into text the way the Android provider would return it.</summary>
 internal sealed class SimulatorError : Exception
 {
     public SimulatorError(string message)
@@ -1585,7 +1640,7 @@ internal sealed class SimulatorError : Exception
     }
 }
 
-/// <summary>Строка таблицы симулятора.</summary>
+/// <summary>Simulator table row.</summary>
 public sealed class SimRow : Dictionary<string, object?>
 {
     public SimRow(IEqualityComparer<string> comparer)
@@ -1594,7 +1649,7 @@ public sealed class SimRow : Dictionary<string, object?>
     }
 }
 
-/// <summary>Таблица симулятора.</summary>
+/// <summary>Simulator table.</summary>
 public sealed class SimTable
 {
     public SimTable(string name, params string[] columns)
@@ -1610,7 +1665,7 @@ public sealed class SimTable
     public List<SimRow> Rows { get; } = new();
 }
 
-/// <summary>Сравнение значений с учётом null (null — в конце при ASC).</summary>
+/// <summary>Value comparison that accounts for null (null goes last on ASC).</summary>
 internal sealed class NullSafeComparer : IComparer<IComparable?>
 {
     public static readonly NullSafeComparer Instance = new();
@@ -1641,7 +1696,7 @@ internal sealed class NullSafeComparer : IComparer<IComparable?>
     }
 }
 
-/// <summary>Вспомогательные функции нормализации.</summary>
+/// <summary>Normalization helper functions.</summary>
 internal static class Sn
 {
     public static string Normalize(string? number)

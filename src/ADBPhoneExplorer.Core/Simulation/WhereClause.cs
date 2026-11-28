@@ -4,9 +4,9 @@ using System.Text;
 namespace ADBPhoneExplorer.Core.Simulation;
 
 /// <summary>
-/// Минимальный разбор SQL-подобных условий, которые принимает <c>content --where</c>.
-/// Поддерживаются сравнения (=, !=, &lt;&gt;, &lt;, &lt;=, &gt;, &gt;=), LIKE, IS NULL,
-/// а также AND/OR и скобки.
+/// Minimal parser for the SQL-like conditions accepted by <c>content --where</c>.
+/// Supports comparisons (=, !=, &lt;&gt;, &lt;, &lt;=, &gt;, &gt;=), LIKE, IS NULL,
+/// IN lists, AND/OR and parentheses.
 /// </summary>
 internal sealed class WhereClause
 {
@@ -73,7 +73,7 @@ internal sealed class WhereClause
                     current.Append(text[i]);
                     if (text[i] == quote)
                     {
-                        // '' внутри строки — экранированная кавычка.
+                        // '' inside a string is an escaped quote.
                         if (i + 1 < text.Length && text[i + 1] == quote)
                         {
                             current.Append(text[i + 1]);
@@ -235,6 +235,42 @@ internal sealed class WhereClause
             var pattern = Unquote(patternValue);
             var matcher = BuildLike(pattern);
             return row => !matcher(AsString(row, column));
+        }
+
+        if (op is "IN" || (op is "NOT" && index < tokens.Count &&
+                           tokens[index].Equals("IN", StringComparison.OrdinalIgnoreCase)))
+        {
+            var negateIn = op is "NOT";
+            if (negateIn)
+            {
+                index++; // IN
+            }
+
+            var values = new List<string>();
+            if (index < tokens.Count && tokens[index] == "(")
+            {
+                index++;
+                while (index < tokens.Count && tokens[index] != ")")
+                {
+                    if (tokens[index] == ",")
+                    {
+                        index++;
+                        continue;
+                    }
+
+                    values.Add(Unquote(tokens[index]));
+                    index++;
+                }
+
+                if (index < tokens.Count && tokens[index] == ")")
+                {
+                    index++;
+                }
+            }
+
+            return negateIn
+                ? row => !values.Any(value => Compare(row, column, "=", value))
+                : row => values.Any(value => Compare(row, column, "=", value));
         }
 
         if (op == "LIKE")

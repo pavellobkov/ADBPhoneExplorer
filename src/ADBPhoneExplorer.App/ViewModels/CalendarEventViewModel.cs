@@ -8,7 +8,7 @@ using ADBPhoneExplorer.Core.Services;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Модель представления окна «Новое событие».</summary>
+/// <summary>The view model of the "New event" window.</summary>
 public sealed partial class CalendarEventViewModel : ViewModelBase
 {
     private readonly AppServices _services;
@@ -28,7 +28,7 @@ public sealed partial class CalendarEventViewModel : ViewModelBase
 
     public event EventHandler? CloseRequested;
 
-    /// <summary>Событие было создано на телефоне (окно закрывается успешно).</summary>
+    /// <summary>The event was created on the phone (the window closes successfully).</summary>
     public bool Saved { get; private set; }
 
     public ObservableCollection<CalendarChoice> Calendars { get; } = new();
@@ -63,7 +63,7 @@ public sealed partial class CalendarEventViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isBusy;
 
-    /// <summary>Загружает список календарей устройства.</summary>
+    /// <summary>Loads the list of device calendars.</summary>
     public async Task LoadAsync()
     {
         var organizer = _services.Session.Organizer;
@@ -99,7 +99,7 @@ public sealed partial class CalendarEventViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Сохраняет событие на телефон.</summary>
+    /// <summary>Saves the event to the phone.</summary>
     [RelayCommand]
     private async Task SaveAsync()
     {
@@ -155,7 +155,7 @@ public sealed partial class CalendarEventViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Собирает интервал времени из полей окна.</summary>
+    /// <summary>Builds the time interval from the window fields.</summary>
     public bool TryBuildRange(out DateTimeOffset start, out DateTimeOffset end, out string error)
     {
         start = default;
@@ -195,7 +195,7 @@ public sealed partial class CalendarEventViewModel : ViewModelBase
         return true;
     }
 
-    /// <summary>Разбирает время, введённое с клавиатуры (см. <see cref="TimeInputParser"/>).</summary>
+    /// <summary>Parses the time typed on the keyboard (see <see cref="TimeInputParser"/>).</summary>
     public static bool TryParseTime(string? text, out TimeSpan time) =>
         TimeInputParser.TryParse(text, out time);
 
@@ -209,7 +209,7 @@ public sealed partial class CalendarEventViewModel : ViewModelBase
     [RelayCommand]
     private async Task RefreshCalendarsAsync() => await LoadAsync().ConfigureAwait(true);
 
-    /// <summary>Подставной календарь для тестов/демо-режима.</summary>
+    /// <summary>A stand-in calendar for tests/demo mode.</summary>
     public void UseCalendar(CalendarInfo info) =>
         Calendars.Add(new CalendarChoice(info.Id, info.Label, info.IsWritable));
 }

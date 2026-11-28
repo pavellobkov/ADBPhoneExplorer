@@ -5,9 +5,9 @@ using ADBPhoneExplorer.Core.Localization;
 namespace ADBPhoneExplorer.App.Localization;
 
 /// <summary>
-/// XAML-расширение для переводов: <c>Text="{loc:Tr 'Добавить'}"</c>.
-/// Ключом служит русская строка. Расширение создаёт объект перевода и привязывается
-/// к его свойству <c>Value</c>, поэтому при смене языка все открытые окна обновляются сами.
+/// XAML markup extension for translations: <c>Text="{loc:Tr 'Добавить'}"</c>.
+/// The key is a Russian source string ("Добавить" is rendered as "Add" in English). The extension creates a translation object and binds
+/// to its <c>Value</c> property, so all open windows update themselves when the language changes.
 /// </summary>
 public sealed class TrExtension : MarkupExtension
 {
@@ -20,7 +20,7 @@ public sealed class TrExtension : MarkupExtension
         Key = key;
     }
 
-    /// <summary>Исходная русская строка (она же ключ каталога).</summary>
+    /// <summary>The original Russian string (also the catalog key).</summary>
     public string Key { get; set; } = string.Empty;
 
     public override object ProvideValue(IServiceProvider serviceProvider)

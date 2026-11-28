@@ -7,9 +7,9 @@ using Xunit;
 namespace ADBPhoneExplorer.Core.Tests;
 
 /// <summary>
-/// Интеграционные тесты: настоящий <see cref="ContactsService"/> работает через транспорт,
-/// который эмулирует <c>adb shell content ...</c>. Так проверяется вся цепочка
-/// «модель → shell-команда → разбор ответа провайдера → модель».
+/// Integration tests: the real <see cref="ContactsService"/> works through a transport
+/// that emulates <c>adb shell content ...</c>. This way the whole chain is checked:
+/// «model → shell command → parsing of the provider response → model».
 /// </summary>
 public sealed class ContactsServiceTests : IAsyncLifetime
 {
@@ -130,7 +130,7 @@ public sealed class ContactsServiceTests : IAsyncLifetime
 
         Assert.True(rawId > 0);
 
-        // Проверяем, что строки действительно появились в провайдере.
+        // Check that the rows have really appeared in the provider.
         var rawRow = _phone.Tables["raw_contacts"].Rows.Single(r => (long)r["_id"]! == rawId);
         Assert.Equal("Тест Контакт", rawRow["display_name"]);
         Assert.Null(rawRow["account_type"]);
@@ -150,7 +150,7 @@ public sealed class ContactsServiceTests : IAsyncLifetime
         Assert.Equal("+79000000001", phoneRow["data4"]);
         Assert.Equal((long)ContactsContract.PhoneType.Mobile, phoneRow["data2"]);
 
-        // Контакт виден в общем списке.
+        // The contact is visible in the common list.
         var contacts = await _service.GetContactsAsync();
         var created = contacts.Single(c => c.RawContactId == rawId);
         Assert.Equal("Тест Контакт", created.EffectiveDisplayName);
@@ -178,7 +178,7 @@ public sealed class ContactsServiceTests : IAsyncLifetime
         Assert.Equal("Анна-Мария", refreshed!.FirstName);
         Assert.Equal("Анна-Мария Морозова-Смирнова", refreshed.DisplayName);
         Assert.Equal("+7 999 777-66-55", refreshed.Phones[0].Number);
-        Assert.Equal(oldPhone.DataId, refreshed.Phones[0].DataId); // та же строка data — UPDATE, а не INSERT
+        Assert.Equal(oldPhone.DataId, refreshed.Phones[0].DataId); // the same data row — an UPDATE, not an INSERT
 
         var rawRow = _phone.Tables["raw_contacts"].Rows.Single(r => (long)r["_id"]! == contact.RawContactId);
         Assert.Equal("Анна-Мария Морозова-Смирнова", rawRow["display_name"]);
@@ -330,7 +330,7 @@ public sealed class OtherProvidersTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        // Названия направлений вызова берутся из каталога локализации.
+        // Call direction names come from the localization catalog.
         _previousLanguage = ADBPhoneExplorer.Core.Localization.Localizer.Instance.Language;
         ADBPhoneExplorer.Core.Localization.Localizer.Instance
             .SetLanguage(ADBPhoneExplorer.Core.Localization.Language.Russian);
@@ -355,7 +355,7 @@ public sealed class OtherProvidersTests : IAsyncLifetime
         Assert.Equal("Иван Петров", calls[0].ContactDisplay);
         Assert.Equal("Входящий", calls[0].DirectionText);
         Assert.True(calls[0].Date.HasValue);
-        // сортировка по дате DESC: первая запись — самая свежая
+        // sorted by date DESC: the first record is the freshest one
         Assert.True(calls[0].Date > calls[1].Date);
     }
 

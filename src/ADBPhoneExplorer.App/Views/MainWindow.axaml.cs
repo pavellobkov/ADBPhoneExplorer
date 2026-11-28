@@ -3,11 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using ADBPhoneExplorer.App.Services;
 using ADBPhoneExplorer.App.ViewModels;
 using ADBPhoneExplorer.Core.Models;
+using ADBPhoneExplorer.Core.Localization;
 
 namespace ADBPhoneExplorer.App.Views;
 
@@ -31,20 +33,20 @@ public partial class MainWindow : Window
 
     private void OnOpened(object? sender, EventArgs e)
     {
-        // Пропорциональные колонки таблиц: звёздные ширины DataGrid опасны при ресайзах
-        // (бесконечный цикл компоновки, зависание) — переводим их в пиксели.
+        // Proportional table columns: DataGrid star widths are dangerous on resizes
+        // (infinite layout cycle, hang) — so convert them to pixels.
         LayoutUpdated += OnFirstLayoutUpdated;
 
         var services = App.Services;
 
-        // Значок окна — такой же, как в области уведомлений (символ телефона).
-        Icon ??= services.Session.State == ADBPhoneExplorer.Core.Services.ConnectionState.Connected
-            ? AppIcons.Colored
-            : AppIcons.Gray;
+        // The window icon — the same as in the notification area (a phone symbol).
+        services.Session.StateChanged += (_, _) =>
+            Dispatcher.UIThread.Post(UpdateWindowIcon);
+        UpdateWindowIcon();
         services.MainWindow = this;
         services.RegisterDialogs(new DialogService { Owner = this });
 
-        // Восстанавливаем размер и позицию окна, если пользователь просил их запоминать.
+        // Restore the window size and position if the user asked for them to be remembered.
         var behaviour = services.Settings.Behaviour;
         if (behaviour.RememberWindowPlacement)
         {
@@ -54,7 +56,7 @@ public partial class MainWindow : Window
                 Height = behaviour.WindowHeight;
             }
 
-            // Позицию применяем, только если окно окажется в пределах видимой области.
+            // Apply the position only if the window ends up within the visible area.
             if (behaviour.WindowX != int.MinValue && behaviour.WindowY != int.MinValue)
             {
                 var target = new Avalonia.PixelPoint(behaviour.WindowX, behaviour.WindowY);
@@ -81,7 +83,7 @@ public partial class MainWindow : Window
 
         if (DataContext is MainWindowViewModel viewModel)
         {
-            // Копирование номера в буфер обмена выполняет окно (нужен TopLevel).
+            // Copying the number to the clipboard is done by the window (TopLevel is needed).
             viewModel.CopyToClipboardRequested += async (_, text) =>
             {
                 if (string.IsNullOrWhiteSpace(text))
@@ -101,18 +103,99 @@ public partial class MainWindow : Window
                 _trayIcon = new TrayIconService(services, viewModel);
                 _trayIcon.Initialize();
 
-                // Уведомления подсвечивают значок красным.
+                // Notifications highlight the icon in red.
                 services.Notifications.AttachTrayIcon(_trayIcon);
             }
 
             services.Notifications.Start();
         }
 
-        // Клик по строке таблицы открывает карточку контакта.
+        // The "File → Connect to phone" menu: the list of connected phones.
+        if (DataContext is MainWindowViewModel deviceMenuViewModel)
+        {
+            deviceMenuViewModel.Devices.CollectionChanged += (_, _) => RebuildConnectDevicesMenu();
+        }
+
+        RebuildConnectDevicesMenu();
+
+        // Contact table columns: applied from the settings (and refreshed after they are saved).
+        services.SettingsChanged += (_, _) => Dispatcher.UIThread.Post(ApplyContactColumnVisibility);
+        ApplyContactColumnVisibility();
+
+        // Clicking a table row opens the contact card.
         if (this.FindControl<DataGrid>("ContactsGrid") is { } grid)
         {
             grid.AddHandler(PointerReleasedEvent, OnContactsPointerReleased, RoutingStrategies.Bubble);
         }
+    }
+
+    /// <summary>Applies the "which contact table columns to show" setting.</summary>
+    private void ApplyContactColumnVisibility()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var grid = this.FindControl<DataGrid>("ContactsGrid");
+        if (grid is null)
+        {
+            return;
+        }
+
+        var hidden = (App.Services.Settings.Behaviour.HiddenContactColumns ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        // Column indices: 0 — the star, 1..8 — the data.
+        var keys = new[] { null, "name", "mobile", "mobile2", "home", "work", "email", "org", "source" };
+        for (var columnIndex = 1; columnIndex < keys.Length && columnIndex < grid.Columns.Count; columnIndex++)
+        {
+            var key = keys[columnIndex];
+            if (key is null)
+            {
+                continue;
+            }
+
+            grid.Columns[columnIndex].IsVisible = !hidden.Contains(key, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>Rebuilds the "Select from connected…" submenu from the device list.</summary>
+    private void RebuildConnectDevicesMenu()
+    {
+        var menu = this.FindControl<MenuItem>("ConnectDevicesMenu");
+        if (menu is null || DataContext is not MainWindowViewModel menuViewModel)
+        {
+            return;
+        }
+
+        menu.Items.Clear();
+
+        if (menuViewModel.Devices.Count == 0)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Header = Loc.T("Телефоны не найдены — проверьте кабель и отладку по USB"),
+                IsEnabled = false
+            });
+            return;
+        }
+
+        foreach (var device in menuViewModel.Devices)
+        {
+            var item = new MenuItem { Header = device.Label };
+            var choice = device;
+            item.Click += async (_, _) => await menuViewModel.ConnectToDeviceAsync(choice);
+            menu.Items.Add(item);
+        }
+    }
+
+    /// <summary>Window icon color: colored with a connected phone, grey — without a connection.</summary>
+    private void UpdateWindowIcon()
+    {
+        Icon = App.Services.Session.State == ADBPhoneExplorer.Core.Services.ConnectionState.Connected
+            ? AppIcons.Colored
+            : AppIcons.Gray;
     }
 
     private void OnFirstLayoutUpdated(object? sender, EventArgs e)
@@ -128,8 +211,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Клик по строке только выделяет контакт, карточка открывается двойным кликом
-    /// (как в MyPhoneExplorer). Enter и кнопка «Карточка» тоже открывают карточку.
+    /// Clicking a row only selects the contact; the card opens on a double click
+    /// (as in MyPhoneExplorer). Enter and the "Card" button also open the card.
     /// </summary>
     private void OnContactsPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
@@ -157,7 +240,7 @@ public partial class MainWindow : Window
         viewModel.SelectedContact = contact;
     }
 
-    /// <summary>Двойной клик по строке контакта открывает карточку.</summary>
+    /// <summary>Double-clicking a contact row opens the card.</summary>
     private async void OnCalendarDayDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
     {
         if (sender is Control { DataContext: CalendarDayCell cell } && DataContext is MainWindowViewModel vm)
@@ -267,9 +350,9 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------ drag & drop --
 
-    // Avalonia 11.3 объявила DataObject-API устаревшим в пользу DataTransfer,
-    // но DataTransfer в этой версии ещё не даёт удобного доступа к файлам,
-    // поэтому используем проверенный DataObject.
+    // Avalonia 11.3 deprecated the DataObject API in favor of DataTransfer,
+    // but in this version DataTransfer does not yet give convenient access to files,
+    // so we use the proven DataObject.
 #pragma warning disable CS0618
 
     private void OnDragOver(object? sender, DragEventArgs e)

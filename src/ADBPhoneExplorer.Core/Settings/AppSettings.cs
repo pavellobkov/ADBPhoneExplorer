@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace ADBPhoneExplorer.Core.Settings;
 
-/// <summary>Настройки приложения (хранятся в JSON в каталоге конфигурации).</summary>
+/// <summary>Application settings (stored as JSON in the configuration folder).</summary>
 public sealed class AppSettings
 {
     public ConnectionSettings Connection { get; set; } = new();
@@ -20,81 +20,81 @@ public sealed class AppSettings
     };
 }
 
-/// <summary>Раздел «Соединение».</summary>
+/// <summary>"Connection" section.</summary>
 public sealed class ConnectionSettings
 {
-    /// <summary>USB / Wi-Fi / демо-режим.</summary>
+    /// <summary>USB / Wi-Fi / demo mode.</summary>
     public ConnectionMode Mode { get; set; } = ConnectionMode.Usb;
 
-    /// <summary>Путь к adb (если пусто — ищется в PATH и типовых местах).</summary>
+    /// <summary>Path to adb (when empty, PATH and typical locations are searched).</summary>
     public string AdbPath { get; set; } = string.Empty;
 
-    /// <summary>Серийный номер устройства; пусто — брать первое доступное.</summary>
+    /// <summary>Device serial; when empty the first available device is used.</summary>
     public string DeviceSerial { get; set; } = string.Empty;
 
-    /// <summary>Хост для подключения по Wi-Fi.</summary>
+    /// <summary>Host for the Wi-Fi connection.</summary>
     public string WifiHost { get; set; } = "192.168.1.100";
 
-    /// <summary>Порт ADB по Wi-Fi.</summary>
+    /// <summary>ADB port for the Wi-Fi connection.</summary>
     public int WifiPort { get; set; } = 5555;
 
-    /// <summary>Подключаться автоматически при запуске.</summary>
+    /// <summary>Connect automatically on startup.</summary>
     public bool AutoConnect { get; set; } = true;
 
-    /// <summary>Переподключаться при потере связи.</summary>
+    /// <summary>Reconnect after the connection is lost.</summary>
     public bool ReconnectOnDrop { get; set; } = true;
 
-    /// <summary>Показывать shell-команды в журнале (подробный режим).</summary>
+    /// <summary>Show shell commands in the log (verbose mode).</summary>
     public bool VerboseCommandLog { get; set; }
 
-    /// <summary>Таймаут одной команды, секунды.</summary>
+    /// <summary>Timeout of a single command, seconds.</summary>
     public int CommandTimeoutSeconds { get; set; } = 30;
 
     public ConnectionSettings Clone() => (ConnectionSettings)MemberwiseClone();
 }
 
-/// <summary>Способ подключения.</summary>
+/// <summary>Connection method.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ConnectionMode
 {
-    /// <summary>Через USB (ADB-сервер на localhost:5037).</summary>
+    /// <summary>Over USB (ADB server on localhost:5037).</summary>
     Usb,
 
-    /// <summary>Через Wi-Fi (adb connect).</summary>
+    /// <summary>Over Wi-Fi (adb connect).</summary>
     Wifi,
 
-    /// <summary>Демонстрационный режим — встроенный симулятор телефона.</summary>
+    /// <summary>Demo mode — the built-in phone simulator.</summary>
     Demo
 }
 
-/// <summary>Раздел «Внешний вид» — темы и скины.</summary>
+/// <summary>"Appearance" section — themes and skins.</summary>
 public sealed class AppearanceSettings
 {
-    /// <summary>Идентификатор скина (см. <c>SkinCatalog</c> в UI-проекте).</summary>
+    /// <summary>Skin identifier (see <c>SkinCatalog</c> in the UI project).</summary>
     public string SkinId { get; set; } = "mint";
 
-    /// <summary>Язык интерфейса: en (по умолчанию), ru, de, el.</summary>
+    /// <summary>Interface language: en (default), ru, de, el, es, fr, it, kk, sr.</summary>
     public string Language { get; set; } = "en";
 
-    /// <summary>Светлая/тёмная схема; для скинов с фиксированной схемой игнорируется.</summary>
+    /// <summary>Light/dark flavour; ignored for skins with a fixed flavour.</summary>
     public ThemeFlavour Flavour { get; set; } = ThemeFlavour.System;
 
-    /// <summary>Показывать боковую панель.</summary>
+    /// <summary>Show the side bar.</summary>
     public bool ShowSidebar { get; set; } = true;
 
-    /// <summary>Показывать строку состояния.</summary>
+    /// <summary>Show the status bar.</summary>
     public bool ShowStatusBar { get; set; } = true;
 
-    /// <summary>Размер шрифта интерфейса.</summary>
+    /// <summary>Interface font size.</summary>
     public double FontSize { get; set; } = 13;
 
-    /// <summary>Плотность строк таблицы.</summary>
+    /// <summary>Table row density.</summary>
     public double RowHeight { get; set; } = 26;
 
     public AppearanceSettings Clone() => (AppearanceSettings)MemberwiseClone();
 }
 
-/// <summary>Светлая/тёмная схема.</summary>
+/// <summary>Light/dark flavour.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ThemeFlavour
 {
@@ -103,64 +103,67 @@ public enum ThemeFlavour
     System
 }
 
-/// <summary>Раздел «Поведение».</summary>
+/// <summary>"Behaviour" section.</summary>
 public sealed class BehaviourSettings
 {
-    /// <summary>Спрашивать подтверждение при удалении.</summary>
+    /// <summary>Ask for confirmation before deleting.</summary>
     public bool ConfirmDelete { get; set; } = true;
 
-    /// <summary>Обновлять список контактов сразу после подключения.</summary>
+    /// <summary>Reload contacts right after connecting.</summary>
     public bool RefreshOnConnect { get; set; } = true;
 
-    /// <summary>Сортировать контакты по фамилии (иначе по имени).</summary>
+    /// <summary>Sort contacts by last name (otherwise by first name).</summary>
     public bool SortByLastName { get; set; } = true;
 
-    /// <summary>Показывать контакты без имени.</summary>
+    /// <summary>Show contacts without a name.</summary>
     public bool ShowUnnamed { get; set; } = true;
 
     /// <summary>
-    /// Показывать контакты сторонних приложений (Telegram, WhatsApp, Viber…).
-    /// По умолчанию загружается только записная книжка телефона.
+    /// Show contacts of third-party applications (Telegram, WhatsApp, Viber…).
+    /// By default only the phone book of the phone is loaded.
     /// </summary>
     public bool ShowAppContacts { get; set; }
 
-    /// <summary>Открывать карточку контакта по клику в списке.</summary>
+    /// <summary>Open the contact card on a click in the list.</summary>
     public bool OpenCardOnRowClick { get; set; } = true;
 
-    /// <summary>Показывать значок в области уведомлений (трее).</summary>
+    /// <summary>Show the notification area (tray) icon.</summary>
     public bool ShowTrayIcon { get; set; } = true;
 
-    /// <summary>Показывать уведомления о входящих звонках и сообщениях.</summary>
+    /// <summary>Show notifications about incoming calls and messages.</summary>
     public bool ShowNotifications { get; set; } = true;
 
-    /// <summary>Последний каталог для импорта/экспорта.</summary>
+    /// <summary>Hidden contacts table columns (comma separated: name,mobile,…).</summary>
+    public string HiddenContactColumns { get; set; } = string.Empty;
+
+    /// <summary>Last directory used for import/export.</summary>
     public string LastBackupDirectory { get; set; } = string.Empty;
 
-    /// <summary>Запоминать размеры/позицию окна.</summary>
+    /// <summary>Remember window size and position.</summary>
     public bool RememberWindowPlacement { get; set; } = true;
 
-    /// <summary>Ширина главного окна (запоминается при выходе).</summary>
+    /// <summary>Main window width (remembered on exit).</summary>
     public double WindowWidth { get; set; }
 
-    /// <summary>Высота главного окна (запоминается при выходе).</summary>
+    /// <summary>Main window height (remembered on exit).</summary>
     public double WindowHeight { get; set; }
 
-    /// <summary>Позиция окна по X (запоминается при выходе).</summary>
+    /// <summary>Window position X (remembered on exit).</summary>
     public int WindowX { get; set; } = int.MinValue;
 
-    /// <summary>Позиция окна по Y (запоминается при выходе).</summary>
+    /// <summary>Window position Y (remembered on exit).</summary>
     public int WindowY { get; set; } = int.MinValue;
 
-    /// <summary>Было ли окно развёрнуто на весь экран.</summary>
+    /// <summary>Whether the window was maximized.</summary>
     public bool WindowMaximized { get; set; }
 
-    /// <summary>Последний открытый раздел (боковая панель).</summary>
+    /// <summary>Last opened section (side bar).</summary>
     public string LastModule { get; set; } = "contacts.all";
 
     public BehaviourSettings Clone() => (BehaviourSettings)MemberwiseClone();
 }
 
-/// <summary>Чтение и запись настроек в <c>~/.config/ADBPhoneExplorer/settings.json</c>.</summary>
+/// <summary>Reading and writing settings in <c>~/.config/ADBPhoneExplorer/settings.json</c>.</summary>
 public sealed class SettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -186,7 +189,7 @@ public sealed class SettingsStore
 
     public static string DefaultPath() => Path.Combine(DefaultDirectory, "settings.json");
 
-    /// <summary>Загружает настройки; при ошибке возвращает значения по умолчанию.</summary>
+    /// <summary>Loads settings; on error returns the defaults.</summary>
     public AppSettings Load()
     {
         try
@@ -205,7 +208,7 @@ public sealed class SettingsStore
         }
     }
 
-    /// <summary>Сохраняет настройки, создавая каталог при необходимости.</summary>
+    /// <summary>Saves settings, creating the folder when needed.</summary>
     public void Save(AppSettings settings)
     {
         var directory = Path.GetDirectoryName(FilePath);

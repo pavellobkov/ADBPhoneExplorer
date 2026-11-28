@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Проверка скриншотов без визуального просмотра.
+"""Screenshot verification without looking at the images.
 
-Скрипт анализирует PNG-скриншоты приложения ADB Phone Explorer и печатает
-структурные метрики: размеры, число цветов, распределение яркости по полосам,
-а также проверяет, что в ожидаемых зонах действительно отрисованы элементы
-интерфейса (панель инструментов, боковая панель, шапка таблицы, строки данных).
+The script analyses PNG screenshots of the ADB Phone Explorer application and prints
+structural metrics: sizes, color counts, brightness distribution across bands,
+and also checks that the expected zones really contain rendered UI elements
+(toolbar, side panel, table header, data rows).
 
-Запуск: python3 tools/verify_screenshots.py docs/screenshots
+Usage: python3 tools/verify_screenshots.py docs/screenshots
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def dominant_colors(img: np.ndarray, top: int = 5):
 
 
 def row_profiles(img: np.ndarray, bands: int = 24):
-    """Доля «неповторяющихся» пикселей по горизонтальным полосам — показывает текстовые блоки."""
+    """Share of "non-repeating" pixels across horizontal bands — reveals text blocks."""
     h = img.shape[0]
     step = max(1, h // bands)
     result = []
@@ -58,7 +58,7 @@ def row_profiles(img: np.ndarray, bands: int = 24):
 
 
 def edge_density(img: np.ndarray) -> float:
-    """Плотность границ (грубая оценка количества отрисованных элементов)."""
+    """Edge density (a rough estimate of how many elements are rendered)."""
     gray = img.mean(axis=2)
     dx = np.abs(np.diff(gray, axis=1)).mean()
     dy = np.abs(np.diff(gray, axis=0)).mean()
@@ -77,13 +77,13 @@ def check_file(path: Path) -> list[str]:
 
     colors = unique_colors(img)
     if colors < 40:
-        problems.append(f"слишком мало цветов ({colors}) — вероятно, окно не отрисовано")
+        problems.append(f"too few colors ({colors}) — the window is probably not rendered")
 
     if dark_pixel_ratio(img) < 0.001:
-        problems.append("нет тёмных пикселей — текст не отрисован")
+        problems.append("no dark pixels — the text is not rendered")
 
     if edge_density(img) < 1.0:
-        problems.append(f"низкая плотность границ ({edge_density(img):.2f}) — пустое окно")
+        problems.append(f"low edge density ({edge_density(img):.2f}) — empty window")
 
     return problems
 
@@ -92,36 +92,36 @@ def report(path: Path) -> None:
     img = load(path)
     h, w, _ = img.shape
     print(f"\n=== {path.name}  {w}×{h}")
-    print("  доминирующие цвета: " + ", ".join(f"{c} {p:.1f}%" for c, p in dominant_colors(img)))
-    print(f"  уникальных цветов: {unique_colors(img)}")
-    print(f"  плотность границ: {edge_density(img):.2f}; доля тёмных пикселей: {dark_pixel_ratio(img):.3f}")
+    print("  dominant colors: " + ", ".join(f"{c} {p:.1f}%" for c, p in dominant_colors(img)))
+    print(f"  unique colors: {unique_colors(img)}")
+    print(f"  edge density: {edge_density(img):.2f}; dark pixel share: {dark_pixel_ratio(img):.3f}")
 
-    # Полоса шапки (0..8% высоты) — меню и панель инструментов.
+    # Header band (0..8% of the height) — menu and toolbar.
     band = img[: int(h * 0.08)]
-    print(f"  шапка: " + ", ".join(f"{c} {p:.0f}%" for c, p in dominant_colors(band, 3)))
+    print("  header: " + ", ".join(f"{c} {p:.0f}%" for c, p in dominant_colors(band, 3)))
 
-    # Боковая панель (0..18% ширины), ниже шапки.
+    # Side panel (0..18% of the width), below the header.
     sidebar = img[int(h * 0.12):int(h * 0.9), : int(w * 0.16)]
-    print("  сайдбар: " + ", ".join(f"{c} {p:.0f}%" for c, p in dominant_colors(sidebar, 3)))
+    print("  sidebar: " + ", ".join(f"{c} {p:.0f}%" for c, p in dominant_colors(sidebar, 3)))
 
-    # Центральная область — таблица.
+    # Central area — the table.
     center = img[int(h * 0.2):int(h * 0.85), int(w * 0.2):int(w * 0.98)]
-    print(f"  таблица: цветов {unique_colors(center)}, границ {edge_density(center):.2f}")
+    print(f"  table: colors {unique_colors(center)}, edges {edge_density(center):.2f}")
 
-    # Строка состояния (последние 5%).
+    # Status bar (the last 5%).
     status = img[int(h * 0.955):]
-    print("  статус: " + ", ".join(f"{c} {p:.0f}%" for c, p in dominant_colors(status, 2)))
+    print("  status: " + ", ".join(f"{c} {p:.0f}%" for c, p in dominant_colors(status, 2)))
 
     profile = row_profiles(img)
     active = [s for s, c in profile if c > 200]
-    print(f"  активных полос (содержат текст/элементы): {len(active)} из {len(profile)}")
+    print(f"  active bands (contain text/elements): {len(active)} of {len(profile)}")
 
 
 def main() -> int:
     directory = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/screenshots")
     files = sorted(directory.glob("*.png"))
     if not files:
-        print("Нет PNG-файлов в " + str(directory))
+        print("No PNG files in " + str(directory))
         return 1
 
     failures = 0
@@ -130,8 +130,8 @@ def main() -> int:
         report(path)
         if problems:
             failures += 1
-            print("  !! проблемы: " + "; ".join(problems))
-    print(f"\nПроверено файлов: {len(files)}, с проблемами: {failures}")
+            print("  !! problems: " + "; ".join(problems))
+    print(f"\nFiles checked: {len(files)}, with problems: {failures}")
     return 1 if failures else 0
 
 

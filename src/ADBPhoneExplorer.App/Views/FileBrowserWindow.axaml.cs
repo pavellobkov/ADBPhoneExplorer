@@ -25,14 +25,14 @@ public partial class FileBrowserWindow : Window
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>Переводит звёздные ширины колонок в пиксели (см. <see cref="DataGridColumnSizer"/>).</summary>
+    /// <summary>Converts the star column widths to pixels (see <see cref="DataGridColumnSizer"/>).</summary>
     private void OnFirstLayoutUpdated(object? sender, EventArgs e)
     {
         LayoutUpdated -= OnFirstLayoutUpdated;
         DataGridColumnSizer.AttachAll(this);
     }
 
-    /// <summary>Двойной клик по папке — переход внутрь.</summary>
+    /// <summary>Double-clicking a folder navigates inside it.</summary>
     private async void OnEntriesDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is FileBrowserViewModel viewModel && viewModel.SelectedEntry is { IsDirectory: true })

@@ -8,39 +8,39 @@ using ADBPhoneExplorer.Core.Localization;
 namespace ADBPhoneExplorer.Core.Services;
 
 /// <summary>
-/// Чтение и запись контактов через контент-провайдер Android
+/// Reading and writing contacts through the Android content provider
 /// (<c>content://com.android.contacts</c>).
-/// Все операции идут через <see cref="IDeviceTransport"/>, то есть фактически через <c>adb shell content ...</c>.
+/// Every operation goes through <see cref="IDeviceTransport"/>, i.e. in practice through <c>adb shell content ...</c>.
 /// </summary>
 public sealed class ContactsService : ContentRepository
 {
     /// <summary>
-    /// Запомненные dataId «одиночных» полей (имя, заметка, организация…), чтобы в рамках одной
-    /// сессии не перечитывать таблицу data и не создавать дубликаты строк.
-    /// </summary>
+    /// Remembers data ids of "single" fields (name, note, organization…) so a single session
+    /// Remembers data ids of "single" fields (name, note, organization…) so a single session
+    /// does not re-read the data table and does not create duplicate rows.
     private readonly Dictionary<(long RawContactId, long MimetypeId), long> _knownDataIds = new();
 
-    /// <summary>Наибольший известный _id в raw_contacts (нужен, когда прошивка не печатает URI).</summary>
+    /// <summary>Highest known _id in raw_contacts (needed when the firmware prints no URI).</summary>
     private long _maxRawContactId;
 
-    /// <summary>Наибольший известный _id в таблице data.</summary>
+    /// <summary>Highest known _id in the data table.</summary>
     private long _maxDataId;
 
-    /// <summary>Как прошивка хранит имя: как в AOSP или по-своему (Samsung).</summary>
+    /// <summary>How the firmware stores the name: like AOSP or its own way (Samsung).</summary>
     private NameLayout _nameLayout = NameLayout.Unknown;
 
     private int _aospNameVotes;
     private int _samsungNameVotes;
 
-    /// <summary>Раскладка строки mimetype=name на конкретной прошивке.</summary>
+    /// <summary>Layout of the mimetype=name row on the concrete firmware.</summary>
     private enum NameLayout
     {
         Unknown = 0,
 
-        /// <summary>AOSP: data1 — имя, data2 — фамилия, data3 — отчество, data4 — полное имя.</summary>
+        /// <summary>AOSP: data1 — given name, data2 — family name, data3 — middle name, data4 — full name.</summary>
         Aosp = 1,
 
-        /// <summary>Samsung: data1 — полное имя, data2 — имя, data3 — фамилия, data4 пустой.</summary>
+        /// <summary>Samsung: data1 — full name, data2 — given name, data3 — family name, data4 is empty.</summary>
         Samsung = 2
     }
 
@@ -50,23 +50,24 @@ public sealed class ContactsService : ContentRepository
     }
 
     /// <summary>
-    /// Читает все контакты: сначала <c>raw_contacts</c>, затем одним запросом все строки <c>data</c>.
+    /// Reads all contacts: <c>raw_contacts</c> first, then all <c>data</c> rows in batches.
     /// </summary>
-    /// <param name="progress">Отчёты о прогрессе.</param>
-    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <param name="progress">Progress reports.</param>
+    /// <param name="cancellationToken">Operation cancellation.</param>
     /// <param name="includeAppContacts">
-    /// Включать контакты сторонних приложений (Telegram, WhatsApp, Viber…).
-    /// По умолчанию загружается только записная книжка телефона — как в MyPhoneExplorer.
+    /// Include contacts of third-party applications (Telegram, WhatsApp, Viber…).
+    /// By default only the phone address book is loaded — same as MyPhoneExplorer.
     /// </param>
     public async Task<IReadOnlyList<Contact>> GetContactsAsync(
         IProgress<ProgressReport>? progress = null,
         CancellationToken cancellationToken = default,
-        bool includeAppContacts = false)
+        bool includeAppContacts = false,
+        Action<IReadOnlyList<Contact>>? onPartial = null)
     {
         progress?.Report(new ProgressReport(Loc.T("Чтение списка контактов (raw_contacts)…"), 5));
 
-        // Пометка deleted=0 отсекает контакты, ожидающие синхронизации удаления.
-        // На очень старых прошивках колонки может не быть — тогда повторяем без условия.
+        // The deleted=0 filter cuts off contacts waiting for a delete sync.
+        // Very old firmware may not have the column — then the query is retried without the condition.
         List<ContentRow> rawRows;
         try
         {
@@ -87,17 +88,9 @@ public sealed class ContactsService : ContentRepository
 
         progress?.Report(new ProgressReport(Loc.T("Строк raw_contacts: {0}", rawRows.Count), 35));
 
-        var dataRows = await QueryAsync(
-            ContactsContract.DataUri,
-            ContactsContract.DataProjection,
-            where: null,
-            cancellationToken).ConfigureAwait(false);
-
-        progress?.Report(new ProgressReport(Loc.T("Строк data: {0}", dataRows.Count), 75));
-
-        // Android склеивает несколько raw_contacts в один контакт (contact_id): телефон из
-        // записной книжки + профиль Telegram + WhatsApp. Показываем по одной строке на
-        // contact_id, иначе в списке будут дубли (у Samsung 3928 записей = 1604 контакта).
+        // Android merges several raw_contacts into one contact (contact_id): a phone number from
+        // the address book + a Telegram profile + WhatsApp. One row per
+        // contact_id is shown, otherwise the list has duplicates (Samsung: 3928 rows = 1604 contacts).
         var byContactId = new Dictionary<long, Contact>();
         var rawToGroup = new Dictionary<long, Contact>();
         var orderedRaws = rawRows
@@ -143,28 +136,109 @@ public sealed class ContactsService : ContentRepository
             rawToGroup[rawId] = contact;
         }
 
-        // Данные основной записи обрабатываем первыми — её имя и поля «главнее».
-        foreach (var row in dataRows
-                     .Where(row => row.GetLong("raw_contact_id") is not null)
-                     .OrderBy(row =>
-                     {
-                         var rawId = row.GetLong("raw_contact_id")!.Value;
-                         return rawToGroup.TryGetValue(rawId, out var group) && group.RawContactId == rawId ? 0 : 1;
-                     }))
+        // Data is read in chunks of raw contacts instead of the whole address book at once: the
+        // memory peak is lower and already read contacts can go to the table right away (onPartial).
+        // A chunk is a set of whole contacts: the "primary row" data is parsed first,
+        // so the order inside a contact is preserved.
+        var allContacts = byContactId.Values
+            .OrderBy(c => c.ContactId)
+            .ToList();
+
+        var loadedContacts = 0;
+        var loadedContactIds = new HashSet<long>();
+        var chunkContacts = new List<Contact>();
+        var chunkRawIds = new List<long>();
+
+        async Task ReadChunkAsync()
         {
-            var rawId = row.GetLong("raw_contact_id")!.Value;
-            if (row.GetLong("_id") is { } dataRowId && dataRowId > _maxDataId)
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var inClause = "raw_contact_id IN (" +
+                           string.Join(",", chunkRawIds.Distinct()) + ")";
+
+            List<ContentRow> dataRows;
+            try
             {
-                _maxDataId = dataRowId;
+                dataRows = await QueryAsync(
+                    ContactsContract.DataUri,
+                    ContactsContract.DataProjection,
+                    inClause + " AND " + ContactsContract.ReadableMimetypeWhere,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (DeviceCommandException)
+            {
+                // Unlikely, but exotic firmware may reject the mimetype filter.
+                dataRows = await QueryAsync(
+                    ContactsContract.DataUri,
+                    ContactsContract.DataProjection,
+                    inClause,
+                    cancellationToken).ConfigureAwait(false);
             }
 
-            if (rawToGroup.TryGetValue(rawId, out var contact))
+            // The primary row is processed first — its name and fields are the authoritative ones.
+            foreach (var row in dataRows
+                         .Where(row => row.GetLong("raw_contact_id") is not null)
+                         .OrderBy(row =>
+                         {
+                             var rawId = row.GetLong("raw_contact_id")!.Value;
+                             return rawToGroup.TryGetValue(rawId, out var group) && group.RawContactId == rawId ? 0 : 1;
+                         }))
             {
-                ApplyDataRow(contact, row);
+                var rawId = row.GetLong("raw_contact_id")!.Value;
+                if (row.GetLong("_id") is { } dataRowId && dataRowId > _maxDataId)
+                {
+                    _maxDataId = dataRowId;
+                }
+
+                if (rawToGroup.TryGetValue(rawId, out var contact))
+                {
+                    ApplyDataRow(contact, row);
+                }
             }
+
+            foreach (var contact in chunkContacts)
+            {
+                if (contact.ContactId is { } contactId)
+                {
+                    loadedContactIds.Add(contactId);
+                }
+            }
+
+            loadedContacts += chunkContacts.Count;
+            var percent = allContacts.Count == 0
+                ? 95
+                : 35 + (int)(60.0 * loadedContacts / allContacts.Count);
+            progress?.Report(new ProgressReport(
+                Loc.T("Чтение контактов: {0} из {1}", loadedContacts, allContacts.Count),
+                Math.Min(95, percent)));
+
+            // Only already read contacts are shown: the table fills up as the read progresses.
+            onPartial?.Invoke(BuildResultList(byContactId, loadedContactIds));
         }
 
-        // Один раз определяем раскладку имени, чтобы корректно писать новые контакты.
+        foreach (var contact in allContacts)
+        {
+            // The IN-list size is limited, not the contact count: one contact
+            // may have several raw rows (address book + a messenger profile).
+            if (chunkContacts.Count > 0 && chunkRawIds.Count + contact.MergedRawContactIds.Count > ContactsReadRawIdLimit)
+            {
+                await ReadChunkAsync().ConfigureAwait(false);
+                chunkContacts.Clear();
+                chunkRawIds.Clear();
+            }
+
+            chunkContacts.Add(contact);
+            chunkRawIds.AddRange(contact.MergedRawContactIds);
+        }
+
+        if (chunkContacts.Count > 0)
+        {
+            await ReadChunkAsync().ConfigureAwait(false);
+            chunkContacts.Clear();
+            chunkRawIds.Clear();
+        }
+
+        // Detect the name layout once so new contacts are written correctly.
         if (_samsungNameVotes > _aospNameVotes && _samsungNameVotes >= 3)
         {
             _nameLayout = NameLayout.Samsung;
@@ -176,10 +250,7 @@ public sealed class ContactsService : ContentRepository
 
         progress?.Report(new ProgressReport(Loc.T("Формирование списка…"), 95));
 
-        var result = byContactId.Values
-            .Where(c => c.EffectiveDisplayName.Length > 0 || c.Phones.Count > 0 || c.Emails.Count > 0)
-            .OrderBy(c => c.SortName, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        var result = BuildResultList(byContactId);
 
         if (!includeAppContacts)
         {
@@ -196,7 +267,20 @@ public sealed class ContactsService : ContentRepository
         return result;
     }
 
-    /// <summary>Перечитывает один контакт (например, после сохранения).</summary>
+    /// <summary>How many raw contacts to read per chunk (limits the IN-list size).</summary>
+    private const int ContactsReadRawIdLimit = 400;
+
+    /// <summary>Builds the displayed contact list from the already read ones.</summary>
+    /// <param name="byContactId">All collected contacts.</param>
+    /// <param name="onlyContactIds">Restrict to these contacts (for incremental loading).</param>
+    private static List<Contact> BuildResultList(Dictionary<long, Contact> byContactId, HashSet<long>? onlyContactIds = null) =>
+        byContactId.Values
+            .Where(c => onlyContactIds is null || (c.ContactId is { } id && onlyContactIds.Contains(id)))
+            .Where(c => c.EffectiveDisplayName.Length > 0 || c.Phones.Count > 0 || c.Emails.Count > 0)
+            .OrderBy(c => c.SortName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    /// <summary>Re-reads a single contact (e.g. after saving).</summary>
     public async Task<Contact?> GetContactAsync(long rawContactId, CancellationToken cancellationToken = default)
     {
         var rawRows = await QueryAsync(
@@ -235,7 +319,7 @@ public sealed class ContactsService : ContentRepository
         return contact;
     }
 
-    /// <summary>Читает группы контактов.</summary>
+    /// <summary>Reads contact groups.</summary>
     public async Task<IReadOnlyList<ContactGroup>> GetGroupsAsync(CancellationToken cancellationToken = default)
     {
         List<ContentRow> rows;
@@ -268,9 +352,9 @@ public sealed class ContactsService : ContentRepository
     }
 
     /// <summary>
-    /// Определяет учётную запись, в которую можно писать контакты.
-    /// На большинстве прошивок это локальный аккаунт телефона, но его имя зависит от вендора,
-    /// поэтому аккаунт вычисляется по уже существующим raw_contacts.
+    /// Determines the account contacts can be written to.
+    /// On most firmware this is the phone local account, but its name depends on the vendor,
+    /// so the account is derived from the existing raw_contacts.
     /// </summary>
     public async Task<ContactAccount> ResolveDefaultAccountAsync(
         IProgress<ProgressReport>? progress = null,
@@ -300,7 +384,7 @@ public sealed class ContactsService : ContentRepository
         }
         catch (DeviceCommandException)
         {
-            // Провайдер может быть недоступен или пуст — тогда пишем в локальный аккаунт.
+            // The provider may be unavailable or empty — then the local account is used.
         }
 
         return new ContactAccount(null, null);
@@ -333,7 +417,7 @@ public sealed class ContactsService : ContentRepository
     }
 
     /// <summary>
-    /// Создаёт контакт: строку в <c>raw_contacts</c>, затем строки в <c>data</c> для каждого поля.
+    /// Creates a contact: a row in <c>raw_contacts</c>, then rows in <c>data</c> for every field.
     /// </summary>
     public async Task<long> CreateContactAsync(
         Contact contact,
@@ -367,8 +451,8 @@ public sealed class ContactsService : ContentRepository
         var result = await RunAsync(command, cancellationToken).ConfigureAwait(false);
         result.ThrowIfFailed();
 
-        // AOSP печатает URI новой строки, а Samsung (и часть прошивок) — нет.
-        // В этом случае ищем появившуюся строку по возрастанию _id.
+        // AOSP prints the URI of the new row, Samsung (and some other firmware) does not.
+        // In that case the appeared row is looked up by increasing _id.
         var rawContactId = ContentInsertResult.TryParseId(result.Output)
                            ?? await FindInsertedIdAsync(ContactsContract.RawContactsUri, before, cancellationToken)
                                .ConfigureAwait(false);
@@ -394,16 +478,16 @@ public sealed class ContactsService : ContentRepository
     }
 
     /// <summary>
-    /// Обновляет существующий контакт, отправляя на телефон <b>только изменённые</b> поля.
+    /// Updates an existing contact, sending <b>only the changed</b> fields to the phone.
     /// </summary>
-    /// <param name="contact">Контакт после редактирования.</param>
+    /// <param name="contact">The contact after editing.</param>
     /// <param name="original">
-    /// Контакт до редактирования (тот, что был открыт в редакторе). Позволяет сравнить поля и
-    /// не гонять десятки команд на каждое сохранение: на медленных прошивках каждая команда
-    /// занимает до 1–2 секунд.
+    /// The contact before editing (the one opened in the editor). It allows comparing fields
+    /// and not issuing dozens of commands per save: on slow firmware every command
+    /// takes up to 1–2 seconds.
     /// </param>
-    /// <param name="progress">Отчёты о прогрессе.</param>
-    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <param name="progress">Progress reports.</param>
+    /// <param name="cancellationToken">Operation cancellation.</param>
     public async Task UpdateContactAsync(
         Contact contact,
         Contact? original = null,
@@ -415,18 +499,18 @@ public sealed class ContactsService : ContentRepository
             throw new InvalidOperationException(Loc.T("Контакт ещё не сохранён на телефоне — используйте CreateContactAsync()."));
         }
 
-        // Если исходное состояние не передали — читаем контакт с телефона,
-        // иначе сравнение «до/после» не сработает и мы ничего не отправим.
+        // No original state passed — read the contact from the phone,
+        // otherwise the before/after comparison fails and nothing is sent.
         original ??= await GetContactAsync(contact.RawContactId, cancellationToken).ConfigureAwait(false)
                      ?? contact;
 
         progress?.Report(new ProgressReport(Loc.T("Сохранение полей…", 5), 5));
 
-        // Ошибки по отдельным полям не должны отменять сохранение остальных:
-        // например, Samsung не принимает значения с двоеточием.
+        // Errors of individual fields must not cancel saving of the others:
+        // for example, Samsung rejects values containing a colon.
         var failures = new List<string>();
 
-        // «Избранное» хранится в raw_contacts — отправляем, только если изменилось.
+        // "Favorite" is stored in raw_contacts — sent only when it changed.
         if (contact.Starred != original.Starred || original.RawContactId != contact.RawContactId)
         {
             var starCommand = ContentCommandBuilder.Update(
@@ -439,7 +523,7 @@ public sealed class ContactsService : ContentRepository
 
         var changedFields = 0;
 
-        // ---- Имя ----
+        // ---- Name ----
         if (!NameEquals(contact, original))
         {
             var display = contact.EffectiveDisplayName;
@@ -485,7 +569,7 @@ public sealed class ContactsService : ContentRepository
             progress?.Report(new ProgressReport(Loc.T("Сохранено изменений: {0}", changedFields), 25));
         }
 
-        // ---- Телефоны ----
+        // ---- Phone numbers ----
         changedFields += await SyncPhonesAsync(contact, original, progress, changedFields, failures, cancellationToken)
             .ConfigureAwait(false);
 
@@ -493,15 +577,15 @@ public sealed class ContactsService : ContentRepository
         changedFields += await SyncEmailsAsync(contact, original, progress, changedFields, failures, cancellationToken)
             .ConfigureAwait(false);
 
-        // ---- Адреса ----
+        // ---- Addresses ----
         changedFields += await SyncAddressesAsync(contact, original, progress, changedFields, failures, cancellationToken)
             .ConfigureAwait(false);
 
-        // ---- Мессенджеры ----
+        // ---- Messengers ----
         changedFields += await SyncImsAsync(contact, original, progress, changedFields, failures, cancellationToken)
             .ConfigureAwait(false);
 
-        // ---- Одиночные поля ----
+        // ---- Single fields ----
         changedFields += await SyncSingleValueAsync(contact.RawContactId, ContactsContract.Mimetype.Note,
             ContactsContract.MimetypeId.Note, contact.NoteDataId, contact.Note, original.Note, "data1",
             Loc.T("Заметки"), failures, cancellationToken).ConfigureAwait(false);
@@ -528,7 +612,7 @@ public sealed class ContactsService : ContentRepository
                 : Loc.T("Сохранено изменений: {0}", changedFields),
             100));
 
-        // Если что-то не сохранилось — сообщаем об этом, но остальные поля уже записаны.
+        // If something was not saved — report it, but the other fields are already written.
         if (failures.Count > 0)
         {
             throw new ContactSaveException(
@@ -538,7 +622,7 @@ public sealed class ContactsService : ContentRepository
         }
     }
 
-    /// <summary>Синхронизирует телефонные номера: update/insert/delete только по изменениям.</summary>
+    /// <summary>Synchronizes phone numbers: update/insert/delete only for changes.</summary>
     private async Task<int> SyncPhonesAsync(
         Contact contact,
         Contact original,
@@ -759,7 +843,7 @@ public sealed class ContactsService : ContentRepository
         return changed;
     }
 
-    /// <summary>Удаляет строки, которых больше нет в модели (по известным dataId из «до»).</summary>
+    /// <summary>Deletes rows that are gone from the model (by data ids known from the "before" state).</summary>
     private async Task<int> DeleteRemovedRowsAsync(
         IEnumerable<long> originalIds,
         IEnumerable<long> keptIds,
@@ -777,7 +861,7 @@ public sealed class ContactsService : ContentRepository
         return removed.Count;
     }
 
-    /// <summary>Обновляет одиночное поле, только если значение изменилось.</summary>
+    /// <summary>Updates a single field only when the value changed.</summary>
     private async Task<int> SyncSingleValueAsync(
         long rawContactId,
         string mimetype,
@@ -809,7 +893,7 @@ public sealed class ContactsService : ContentRepository
         }
     }
 
-    /// <summary>Выполняет один шаг сохранения, запоминая ошибку вместо её проброса.</summary>
+    /// <summary>Runs one save step, recording the error instead of throwing it.</summary>
     private async Task TryStepAsync(
         string label,
         string command,
@@ -848,8 +932,8 @@ public sealed class ContactsService : ContentRepository
         left.Type == right.Type;
 
     /// <summary>
-    /// Удаляет контакт вместе со всеми склеенными raw-записями (как «Удалить» в приложении
-    /// контактов Android).
+    /// Deletes a contact together with all merged raw rows (like "Delete" in the Android
+    /// contacts application).
     /// </summary>
     public async Task DeleteContactAsync(Contact contact, CancellationToken cancellationToken = default)
     {
@@ -863,7 +947,7 @@ public sealed class ContactsService : ContentRepository
         }
     }
 
-    /// <summary>Удаляет контакт (строку raw_contacts вместе со всеми полями).</summary>
+    /// <summary>Deletes a contact (the raw_contacts row together with all its fields).</summary>
     public async Task DeleteContactAsync(long rawContactId, CancellationToken cancellationToken = default)
     {
         var command = ContentCommandBuilder.Delete(
@@ -881,7 +965,7 @@ public sealed class ContactsService : ContentRepository
         }
     }
 
-    /// <summary>Добавляет контакт в группу (строка mimetype=group_membership в таблице data).</summary>
+    /// <summary>Adds a contact to a group (a mimetype=group_membership row in the data table).</summary>
     public async Task AddToGroupAsync(long rawContactId, long groupId, CancellationToken cancellationToken = default)
     {
         var values = new Dictionary<string, ContentValue>(StringComparer.Ordinal)
@@ -901,13 +985,13 @@ public sealed class ContactsService : ContentRepository
         IProgress<ProgressReport>? progress,
         CancellationToken cancellationToken)
     {
-        // У агрегированного контакта поля могут лежать в разных raw-записях:
-        // при удалении полей нужно смотреть все, иначе «удалённый» номер вернётся после обновления.
+        // An aggregated contact may keep its fields in different raw rows:
+        // when deleting fields all of them must be inspected, otherwise a "deleted" number comes back after sync.
         var mergedIds = contact.MergedRawContactIds.Count > 0
             ? contact.MergedRawContactIds.Distinct().ToArray()
             : new[] { rawContactId };
 
-        // ---- Имя (одиночная строка) ----
+        // ---- Name (single row) ----
         var display = contact.EffectiveDisplayName;
         if (display.Length > 0 ||
             !string.IsNullOrWhiteSpace(contact.FirstName) ||
@@ -917,14 +1001,14 @@ public sealed class ContactsService : ContentRepository
 
             if (_nameLayout == NameLayout.Samsung)
             {
-                // Samsung: полное имя в data1, имя в data2, фамилия в data3.
+                // Samsung: full name in data1, given name in data2, family name in data3.
                 nameValues["data1"] = ContentValue.Str(display);
                 nameValues["data2"] = ContentValue.Str(contact.FirstName ?? string.Empty);
                 nameValues["data3"] = ContentValue.Str(contact.LastName ?? string.Empty);
             }
             else
             {
-                // AOSP: data1 — имя, data2 — фамилия, data3 — отчество, data4 — полное имя.
+                // AOSP: data1 — given name, data2 — family name, data3 — middle name, data4 — full name.
                 nameValues["data1"] = ContentValue.Str(contact.FirstName ?? string.Empty);
                 nameValues["data2"] = ContentValue.Str(contact.LastName ?? string.Empty);
                 nameValues["data3"] = ContentValue.Str(contact.MiddleName ?? string.Empty);
@@ -939,7 +1023,7 @@ public sealed class ContactsService : ContentRepository
                 .ConfigureAwait(false);
         }
 
-        // ---- Телефоны ----
+        // ---- Phone numbers ----
         progress?.Report(new ProgressReport(Loc.T("Сохранение телефонов…"), 60));
         var livePhones = contact.Phones.Where(p => !p.IsEmpty).ToList();
         foreach (var phone in livePhones)
@@ -986,7 +1070,7 @@ public sealed class ContactsService : ContentRepository
         await DeleteRemovedListRowsAsync(rawContactId, ContactsContract.Mimetype.Email,
             liveEmails.Select(e => e.DataId).Where(id => id > 0).ToList(), cancellationToken, mergedIds).ConfigureAwait(false);
 
-        // ---- Адреса и мессенджеры ----
+        // ---- Addresses and messengers ----
         progress?.Report(new ProgressReport(Loc.T("Сохранение адресов…"), 80));
         var liveAddresses = contact.Addresses.Where(a => !a.IsEmpty).ToList();
         foreach (var address in liveAddresses)
@@ -1043,7 +1127,7 @@ public sealed class ContactsService : ContentRepository
         await DeleteRemovedListRowsAsync(rawContactId, ContactsContract.Mimetype.Im,
             liveIms.Select(i => i.DataId).Where(id => id > 0).ToList(), cancellationToken, mergedIds).ConfigureAwait(false);
 
-        // ---- Одиночные поля ----
+        // ---- Single fields ----
         progress?.Report(new ProgressReport(Loc.T("Сохранение заметок и прочего…"), 88));
 
         await SaveSingleValueAsync(rawContactId, ContactsContract.Mimetype.Note,
@@ -1096,8 +1180,8 @@ public sealed class ContactsService : ContentRepository
     }
 
     /// <summary>
-    /// Обновляет строку по известному dataId, иначе вставляет новую.
-    /// Возвращает идентификатор строки в таблице data (нужен, чтобы не удалить только что созданную запись).
+    /// Updates the row by a known data id, otherwise inserts a new one.
+    /// Returns the row identifier in the data table (needed to avoid deleting a row that was just created).
     /// </summary>
     private async Task<long> SaveListRowAsync(
         long rawContactId,
@@ -1120,12 +1204,12 @@ public sealed class ContactsService : ContentRepository
     }
 
     /// <summary>
-    /// Обновляет «одиночную» строку поля (имя, заметка, организация…):
-    /// если dataId неизвестен, строка ищется по mimetype'у, чтобы не создавать дубликат.
+    /// Updates a "single" field row (name, note, organization…):
+    /// when the data id is unknown the row is looked up by mimetype to avoid creating a duplicate.
     /// </summary>
     /// <remarks>
-    /// Ищем именно по строковому mimetype: колонка <c>mimetype_id</c> есть в AOSP, но,
-    /// например, Samsung её не поддерживает («Invalid column mimetype_id»).
+    /// The lookup uses the string mimetype: the <c>mimetype_id</c> column exists in AOSP but,
+    /// for example, Samsung does not support it ("Invalid column mimetype_id").
     /// </remarks>
     private async Task UpsertSingleRowAsync(
         long rawContactId,
@@ -1169,7 +1253,7 @@ public sealed class ContactsService : ContentRepository
             .ConfigureAwait(false);
         if (created > 0)
         {
-            // Запоминаем id, чтобы повторный вызов не создал дубликат.
+            // Remember the id so a repeated call does not create a duplicate.
             _knownDataIds[(rawContactId, mimetypeId)] = created;
         }
     }
@@ -1209,7 +1293,7 @@ public sealed class ContactsService : ContentRepository
         return newId;
     }
 
-    /// <summary>Пишет одиночное текстовое поле: пустое значение удаляет строку.</summary>
+    /// <summary>Writes a single text field: an empty value deletes the row.</summary>
     private async Task SaveSingleValueAsync(
         long rawContactId,
         string mimetype,
@@ -1239,7 +1323,7 @@ public sealed class ContactsService : ContentRepository
             .ConfigureAwait(false);
     }
 
-    /// <summary>Удаляет строки указанного mimetype, которых больше нет в редактируемой модели контакта.</summary>
+    /// <summary>Deletes rows of the given mimetype that are gone from the edited contact model.</summary>
     private async Task DeleteRemovedListRowsAsync(
         long rawContactId,
         string mimetype,
@@ -1304,7 +1388,7 @@ public sealed class ContactsService : ContentRepository
 
                 if (!string.IsNullOrEmpty(nameD4))
                 {
-                    // Классический AOSP: data4 — полное имя.
+                    // Classic AOSP: data4 is the full name.
                     _aospNameVotes++;
                     contact.FirstName ??= nameD1;
                     contact.LastName ??= nameD2;
@@ -1320,7 +1404,7 @@ public sealed class ContactsService : ContentRepository
                     break;
                 }
 
-                // Samsung хранит иначе: data1 — полное имя, data2 — имя, data3 — фамилия.
+                // Samsung stores it differently: data1 — full name, data2 — given name, data3 — family name.
                 if (!string.IsNullOrEmpty(nameD1) &&
                     (nameD1 == TrimOrNull(contact.DisplayName) ||
                      (nameD2 is not null && nameD1.Contains(nameD2, StringComparison.Ordinal)) ||
@@ -1340,7 +1424,7 @@ public sealed class ContactsService : ContentRepository
                     break;
                 }
 
-                // Неоднозначная строка — читаем как AOSP.
+                // Ambiguous row — read as AOSP.
                 _aospNameVotes++;
                 contact.FirstName ??= nameD1;
                 contact.LastName ??= nameD2;
@@ -1354,8 +1438,8 @@ public sealed class ContactsService : ContentRepository
                     var trimmed = number.Trim();
                     var type = row.GetInt("data2") ?? ContactsContract.PhoneType.Other;
 
-                    // При склейке записей один и тот же номер может встречаться в нескольких
-                    // raw_contacts — показываем его один раз.
+                    // When records are merged the same number may appear in several
+                    // raw_contacts — show it once.
                     if (!contact.Phones.Any(existing =>
                             existing.Type == type &&
                             NormalizePhone(existing.Number) == NormalizePhone(trimmed)))
@@ -1460,7 +1544,7 @@ public sealed class ContactsService : ContentRepository
                 break;
 
             default:
-                // События: у Samsung и части прошивок mimetype называется contact_event.
+                // Events: on Samsung and some firmware the mimetype is called contact_event.
                 if (ContactsContract.IsEventMimetype(mimetype) && string.IsNullOrWhiteSpace(contact.Birthday))
                 {
                     var eventType = row.GetInt("data2") ?? ContactsContract.EventType.Birthday;
@@ -1486,8 +1570,8 @@ public sealed class ContactsService : ContentRepository
     }
 
     /// <summary>
-    /// Находит идентификатор только что вставленной строки: запрашивает строки с _id больше
-    /// известного максимума. Используется, когда провайдер не вернул URI новой записи.
+    /// Finds the identifier of the row just inserted: queries rows with _id greater than the
+    /// known maximum. Used when the provider returned no URI for the new record.
     /// </summary>
     private async Task<long?> FindInsertedIdAsync(string uri, long knownMaxId, CancellationToken cancellationToken)
     {
@@ -1514,7 +1598,7 @@ public sealed class ContactsService : ContentRepository
     private static string? EmptyToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>Нормализация номера для поля data4 (цифры, «+», «*», «#»).</summary>
+    /// <summary>Normalizes a number for the data4 field (digits, "+", "*", "#").</summary>
     public static string NormalizePhone(string? number)
     {
         if (string.IsNullOrWhiteSpace(number))

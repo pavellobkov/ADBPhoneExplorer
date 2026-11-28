@@ -5,10 +5,10 @@ using ADBPhoneExplorer.Core.Models;
 
 namespace ADBPhoneExplorer.Core.ImportExport;
 
-/// <summary>Экспорт контактов в vCard 3.0 (совместим с Android, Google Contacts, MPE).</summary>
+/// <summary>Contact export to vCard 3.0 (compatible with Android, Google Contacts, MPE).</summary>
 public static class VCardWriter
 {
-    /// <summary>Сериализует контакты в один vCard-файл.</summary>
+    /// <summary>Serializes contacts into a single vCard file.</summary>
     public static string Write(IEnumerable<Contact> contacts)
     {
         var sb = new StringBuilder();
@@ -20,7 +20,7 @@ public static class VCardWriter
         return sb.ToString();
     }
 
-    /// <summary>Сериализует один контакт.</summary>
+    /// <summary>Serializes a single contact.</summary>
     public static string WriteSingle(Contact contact)
     {
         var sb = new StringBuilder();
@@ -180,10 +180,10 @@ public static class VCardWriter
     };
 }
 
-/// <summary>Импорт контактов из vCard 2.1/3.0.</summary>
+/// <summary>Contact import from vCard 2.1/3.0.</summary>
 public static class VCardReader
 {
-    /// <summary>Разбирает текст vCard-файла в список контактов.</summary>
+    /// <summary>Parses the text of a vCard file into a list of contacts.</summary>
     public static List<Contact> Read(string text)
     {
         var contacts = new List<Contact>();
@@ -430,7 +430,7 @@ public static class VCardReader
         _ => ContactsContract.AddressType.Other
     };
 
-    /// <summary>Приводит дату рождения к формату <c>yyyy-MM-dd</c> (или <c>--MM-dd</c>).</summary>
+    /// <summary>Normalizes the birthday to the <c>yyyy-MM-dd</c> format (or <c>--MM-dd</c>).</summary>
     private static string? NormalizeBirthday(string value)
     {
         var trimmed = value.Trim();
@@ -455,7 +455,7 @@ public static class VCardReader
     }
 }
 
-/// <summary>Экспорт и импорт контактов в CSV (совместим с Excel/MyPhoneExplorer).</summary>
+/// <summary>Contact export and import in CSV (compatible with Excel/MyPhoneExplorer).</summary>
 public static class CsvContacts
 {
     public static readonly string[] Header =

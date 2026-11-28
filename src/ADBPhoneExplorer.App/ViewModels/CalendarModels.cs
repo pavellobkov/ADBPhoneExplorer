@@ -4,7 +4,7 @@ using ADBPhoneExplorer.Core.Models;
 
 namespace ADBPhoneExplorer.App.ViewModels;
 
-/// <summary>Одно событие внутри дня календаря (строка в ячейке месяца).</summary>
+/// <summary>A single event inside a calendar day (a row in the month cell).</summary>
 public sealed class CalendarDayEvent
 {
     public CalendarDayEvent(CalendarEvent source)
@@ -16,7 +16,7 @@ public sealed class CalendarDayEvent
 
     public string Title => string.IsNullOrWhiteSpace(Source.Title) ? Loc.T("(без названия)") : Source.Title!;
 
-    /// <summary>Время начала: «14:30» или пустая строка для событий на весь день.</summary>
+    /// <summary>Start time: "14:30" or an empty string for all-day events.</summary>
     public string TimeText => Source.AllDay || Source.Start is null
         ? string.Empty
         : Source.Start.Value.ToString("HH:mm");
@@ -45,7 +45,7 @@ public sealed class CalendarDayEvent
     }
 }
 
-/// <summary>Ячейка месяца: один день с событиями.</summary>
+/// <summary>Month cell: a single day with its events.</summary>
 public sealed class CalendarDayCell
 {
     public CalendarDayCell(DateTime date, bool isCurrentMonth, bool isToday)
@@ -65,7 +65,7 @@ public sealed class CalendarDayCell
 
     public ObservableCollection<CalendarDayEvent> Events { get; } = new();
 
-    /// <summary>Сколько событий не поместилось в ячейку («ещё N»).</summary>
+    /// <summary>How many events did not fit into the cell ("N more").</summary>
     public int HiddenCount { get; set; }
 
     public string HiddenText => HiddenCount > 0 ? Loc.T("ещё {0}", HiddenCount) : string.Empty;
@@ -75,7 +75,7 @@ public sealed class CalendarDayCell
     public string Header => Date.ToString("dddd, dd MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
 }
 
-/// <summary>Строка месяца: номер недели и семь дней (понедельник — воскресенье).</summary>
+/// <summary>Month row: the week number and seven days (Monday — Sunday).</summary>
 public sealed class CalendarWeekRow
 {
     public CalendarWeekRow(int weekNumber, IReadOnlyList<CalendarDayCell> days)
@@ -90,7 +90,7 @@ public sealed class CalendarWeekRow
 
     public IReadOnlyList<CalendarDayCell> Days { get; }
 
-    /// <summary>Понедельник … воскресенье (для UniformGrid из семи ячеек).</summary>
+    /// <summary>Monday … Sunday (for a UniformGrid of seven cells).</summary>
     public CalendarDayCell Monday => Days[0];
 
     public CalendarDayCell Tuesday => Days[1];
@@ -106,7 +106,7 @@ public sealed class CalendarWeekRow
     public CalendarDayCell Sunday => Days[6];
 }
 
-/// <summary>Строка выбора календаря в диалоге создания события.</summary>
+/// <summary>A calendar selection row in the event creation dialog.</summary>
 public sealed record CalendarChoice(long Id, string Label, bool IsWritable)
 {
     public override string ToString() => Label;

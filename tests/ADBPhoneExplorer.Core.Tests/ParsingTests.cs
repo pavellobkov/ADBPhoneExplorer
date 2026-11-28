@@ -27,7 +27,7 @@ public class ContentQueryParserTests
     [Fact]
     public void Keeps_Commas_Inside_Values()
     {
-        // «Doe, Jr.» — значение с запятой, из-за которого ломается наивный Split(", ").
+        // «Doe, Jr.» — a value with a comma that breaks a naive Split(", ").
         var output = "Row: 0 _id=7, display_name=Doe, Jr., account_type=NULL";
 
         var rows = ContentQueryParser.Parse(output, Projection);
@@ -92,8 +92,8 @@ public class ContentQueryParserTests
     [Fact]
     public void Parses_Multi_Line_Value_With_Remaining_Columns_On_Continuation_Lines()
     {
-        // Реальный формат Samsung: значение адреса содержит переводы строк,
-        // поэтому остаток колонок оказывается на следующих физических строках.
+        // The real Samsung format: the address value contains line breaks,
+        // so the rest of the columns end up on the following physical lines.
         var projection = new[] { "_id", "raw_contact_id", "mimetype", "data1", "data2", "data3", "data4" };
         var output =
             "Row: 3 _id=690231, raw_contact_id=227273, mimetype=vnd.android.cursor.item/postal-address_v2, " +
@@ -116,7 +116,7 @@ public class ContentQueryParserTests
     [Fact]
     public void Missing_Columns_Do_Not_Break_Row_Parsing()
     {
-        // Провайдер может вернуть меньше колонок, чем запрошено — ключи всё равно должны быть.
+        // The provider may return fewer columns than requested — the keys must still be there.
         var projection = new[] { "_id", "raw_contact_id", "data1", "data2", "data3" };
         var output = "Row: 0 _id=1, raw_contact_id=5, data1=value";
 

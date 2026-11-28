@@ -9,7 +9,7 @@ namespace ADBPhoneExplorer.App;
 
 public partial class App : Application
 {
-    /// <summary>Глобальный контейнер сервисов (минимальный «локатор сервисов»).</summary>
+    /// <summary>Global service container (a minimal "service locator").</summary>
     public static AppServices Services { get; private set; } = null!;
 
     public override void Initialize()
@@ -22,8 +22,8 @@ public partial class App : Application
         Services ??= new AppServices(this);
         Services.Initialize();
 
-        // В headless-режиме (скриншоты, автотесты) окно создаёт сам инструмент.
-        var headless = Environment.GetEnvironmentVariable("MPE_HEADLESS") == "1";
+        // In headless mode (screenshots, automated tests) the tool creates the window itself.
+        var headless = Environment.GetEnvironmentVariable("ADBPE_HEADLESS") == "1";
 
         if (!headless && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
