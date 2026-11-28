@@ -127,7 +127,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
 
     /// <summary>The date of birth as a date (for the calendar and keyboard input).</summary>
     [ObservableProperty]
-    private DateTimeOffset? _birthdayDate;
+    private DateTime? _birthdayDate;
 
     /// <summary>true — only the day and month are known (in Android this is "--MM-dd").</summary>
     [ObservableProperty]
@@ -242,7 +242,8 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
         Birthday = contact.Birthday ?? string.Empty;
         BirthdayWithoutYear = Birthday.StartsWith("--", StringComparison.Ordinal);
         BirthdayMonthDay = BirthdayWithoutYear ? Birthday[2..] : string.Empty;
-        BirthdayDate = DateTimeOffset.TryParse(Birthday, CultureInfo.InvariantCulture, DateTimeStyles.None,
+        // CalendarDatePicker works with DateTime: a DateTimeOffset property made the binding fail.
+        BirthdayDate = DateTime.TryParse(Birthday, CultureInfo.InvariantCulture, DateTimeStyles.None,
             out var parsedBirthday)
             ? parsedBirthday
             : null;
@@ -356,7 +357,7 @@ public sealed partial class ContactEditorViewModel : ViewModelBase
         return Organization?.Trim() ?? string.Empty;
     }
 
-    partial void OnBirthdayDateChanged(DateTimeOffset? value)
+    partial void OnBirthdayDateChanged(DateTime? value)
     {
         if (BirthdayWithoutYear || value is null)
         {

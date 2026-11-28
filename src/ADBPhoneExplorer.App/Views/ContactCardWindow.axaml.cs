@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using ADBPhoneExplorer.Core.Localization;
 using ADBPhoneExplorer.App.ViewModels;
@@ -11,6 +12,28 @@ public partial class ContactCardWindow : Window
     public ContactCardWindow()
     {
         InitializeComponent();
+
+        // Tunnel phase: the focused text box or date picker would otherwise consume Esc itself,
+        // and the window would stay open.
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || e.Handled)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        if (DataContext is ContactCardViewModel { IsEditing: true } editing)
+        {
+            editing.CancelEditCommand.Execute(null);
+            return;
+        }
+
+        Close();
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

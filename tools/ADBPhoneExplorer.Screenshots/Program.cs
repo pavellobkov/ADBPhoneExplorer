@@ -485,6 +485,23 @@ internal static class Program
         await SelectSectionAsync(viewModel, "messages.all");
         Check("Раздел «Сообщения» загрузил данные", viewModel.Messages.Count == 15,
             $"сообщений: {viewModel.Messages.Count}");
+        await SelectSectionAsync(viewModel, "calls.incoming");
+        var incomingCalls = viewModel.Calls.Count;
+        Check("Раздел «Входящие вызовы» показывает только входящие",
+            incomingCalls > 0 && viewModel.Calls.All(call => call.Type == 1),
+            $"вызовов: {incomingCalls}");
+
+        await SelectSectionAsync(viewModel, "calls.outgoing");
+        var outgoingCalls = viewModel.Calls.Count;
+        Check("Раздел «Исходящие вызовы» показывает только исходящие",
+            outgoingCalls > 0 && viewModel.Calls.All(call => call.Type == 2),
+            $"вызовов: {outgoingCalls}");
+
+        await SelectSectionAsync(viewModel, "calls.all");
+        Check("Раздел «Все вызовы» показывает больше, чем каждый из фильтров",
+            viewModel.Calls.Count >= incomingCalls + outgoingCalls,
+            $"всего: {viewModel.Calls.Count}, входящих: {incomingCalls}, исходящих: {outgoingCalls}");
+
         await SelectSectionAsync(viewModel, "bookmarks.all");
         Check("Раздел «Закладки» загрузил данные", viewModel.Bookmarks.Count == 7,
             $"закладок: {viewModel.Bookmarks.Count}");
@@ -541,7 +558,7 @@ internal static class Program
         }
 
         Check("Модулей в сайдбаре 6", viewModel.SidebarGroups.Count == 6, $"{viewModel.SidebarGroups.Count}");
-        Check("Пунктов в сайдбаре 10", viewModel.SidebarGroups.Sum(g => g.Items.Count) == 10,
+        Check("Пунктов в сайдбаре 12", viewModel.SidebarGroups.Sum(g => g.Items.Count) == 12,
             $"{viewModel.SidebarGroups.Sum(g => g.Items.Count)}");
         Check("Есть модуль «Файлы» в сайдбаре",
             viewModel.SidebarGroups.Any(g => g.Items.Any(i => i.Key == "files.all")));
@@ -657,6 +674,35 @@ internal static class Program
         Pump();
         Check("Карточка контакта закрывается по Esc", escClosed || !escCard.IsVisible,
             escClosed ? "окно закрыто" : "окно открыто");
+
+        // Esc with the focus inside the form: a text box would otherwise swallow the key.
+        var focusCard = new ContactCardWindow
+        {
+            DataContext = new ContactCardViewModel(services, new Contact())
+        };
+        focusCard.Show();
+        Pump();
+        var focusTextBox = focusCard.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        focusTextBox?.Focus();
+        Pump();
+
+        var focusClosed = false;
+        focusCard.Closed += (_, _) => focusClosed = true;
+        focusCard.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = Key.Escape,
+            Source = focusTextBox
+        });
+        Pump();
+        Check("Esc работает, когда фокус в поле ввода", focusClosed || !focusCard.IsVisible);
+        focusCard.Close();
+        Pump();
+
+        // Every window carries the 256×256 icon (X11 publishes it as _NET_WM_ICON).
+        Check("У окна есть иконка приложения",
+            ReferenceEquals(services.MainWindow?.Icon, AppIcons.Default),
+            services.MainWindow?.Icon is null ? "иконка отсутствует" : "иконка задана");
 
         // An outgoing call shows the "Reset" window and turns the tray icon red.
         services.Notifications.BeginOutgoingCall("+7 900 000-00-00", "Esc test");
@@ -1148,6 +1194,49 @@ internal static class Program
         Check("Вид «список» скрывает сетку месяца", !viewModel.IsCalendarMonthVisible);
         Check("Вид «список» виден в модуле событий", viewModel.IsCalendarListVisible);
         viewModel.IsCalendarMonthView = true;
+        Pump();
+
+        // The date picker writes DateTimeOffset into the view model: the binding must not throw
+        // (it used to fail with InvalidCastException and showed a red banner in the card).
+        var bindingViewModel = new CalendarEventViewModel(services, DateTime.Today.AddDays(2));
+        var birthdayViewModel = new ContactEditorViewModel(services, new Contact { Birthday = "1991-03-06" }, isNew: false);
+        var bindingWindow = new CalendarEventWindow { DataContext = bindingViewModel };
+        bindingWindow.Show();
+        Pump();
+        var datePicker = bindingWindow.GetVisualDescendants().OfType<CalendarDatePicker>().FirstOrDefault();
+        var pickedDate = DateTime.Today.AddDays(3);
+        if (datePicker is not null)
+        {
+            datePicker.SelectedDate = pickedDate;
+        }
+
+        Pump();
+        Check("Поле даты события принимает дату без ошибки",
+            bindingViewModel.StartDate is not null && bindingViewModel.StartDate.Value.Date == pickedDate,
+            bindingViewModel.StartDate?.ToString("yyyy-MM-dd") ?? "null");
+        bindingWindow.Close();
+        Pump();
+
+        // The birthday field of the contact editor (it is also used by the contact card).
+        var birthdayWindow = new ContactEditorWindow { DataContext = birthdayViewModel };
+        birthdayWindow.Show();
+        Pump();
+        var birthdayPicker = birthdayWindow.GetVisualDescendants().OfType<CalendarDatePicker>().FirstOrDefault();
+        var birthdayDate = new DateTime(1991, 3, 6);
+        Check("День рождения читается из контакта", birthdayViewModel.BirthdayDate?.Date == birthdayDate,
+            birthdayViewModel.BirthdayDate?.ToString("yyyy-MM-dd") ?? "null");
+        if (birthdayPicker is not null)
+        {
+            birthdayPicker.SelectedDate = birthdayDate;
+        }
+
+        Pump();
+        Check("Поле дня рождения показывает дату без исключения",
+            birthdayPicker?.SelectedDate?.Date == birthdayDate,
+            birthdayPicker?.SelectedDate?.ToString("yyyy-MM-dd") ?? "null");
+        Check("День рождения сохраняется в формате yyyy-MM-dd",
+            birthdayViewModel.Birthday == "1991-03-06", birthdayViewModel.Birthday);
+        birthdayWindow.Close();
         Pump();
 
         // Adding an event through the window (the dialog is replaced with a fake).

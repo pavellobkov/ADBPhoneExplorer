@@ -76,17 +76,19 @@ sudo pacman -S --needed dotnet-sdk dotnet-runtime android-tools
 называется **`adb-phone-explorer`**:
 
 ```bash
-sudo apt install ./dist/adb-phone-explorer_1.0.1_amd64.deb   # установка (apt ставит локальный файл)
+sudo apt install ./dist/adb-phone-explorer_1.0.2_amd64.deb   # установка (apt ставит локальный файл)
 adb-phone-explorer                                           # запуск из терминала
 apt policy adb-phone-explorer                                # установленная версия
 sudo apt remove adb-phone-explorer                           # удаление
 ```
 
-Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.1-1-x86_64.pkg.tar.zst`.
-Windows и macOS: распакуйте `ADBPhoneExplorer-1.0.1-win-x64.zip` или `ADBPhoneExplorer-1.0.1-osx-*.zip`
-(бандл `.app` для macOS перетаскивается в `/Applications`). Эти архивы самодостаточны (рантайм .NET
-внутри), поэтому установщик для Windows не нужен; файлы `.msi`/`.exe` собираются только на машине
-с Windows — WiX отказывается работать на Linux.
+Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.2-1-x86_64.pkg.tar.zst`.
+Windows: запустите `ADBPhoneExplorer-1.0.2-win-x64-setup.exe` (установщик NSIS: ярлыки в меню
+«Пуск» и на рабочем столе, деинсталлятор) либо распакуйте портативный
+`ADBPhoneExplorer-1.0.2-win-x64.zip`.
+macOS: распакуйте `ADBPhoneExplorer-1.0.2-osx-*.zip` и перетащите бандл `.app` в `/Applications`.
+Все сборки самодостаточны (рантайм .NET внутри). Установщик для Windows собирается на Linux через
+NSIS (`makensis`); для `.msi` нужен WiX на машине с Windows — на Linux он не работает.
 Пакеты собираются командой `./package.sh`; версия берётся из `Directory.Build.props`.
 
 ### Подключение реального телефона

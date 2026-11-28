@@ -696,5 +696,7 @@
  "Исходящий звонок": "Ausgehender Anruf",
  "Исходящий звонок: {0}": "Ausgehender Anruf: {0}",
  "Сбросить": "Auflegen",
- "Пакет: adb-phone-explorer": "Paket: adb-phone-explorer"
+ "Пакет: adb-phone-explorer": "Paket: adb-phone-explorer",
+ "Входящие вызовы": "Eingehende Anrufe",
+ "Исходящие вызовы": "Ausgehende Anrufe"
 }

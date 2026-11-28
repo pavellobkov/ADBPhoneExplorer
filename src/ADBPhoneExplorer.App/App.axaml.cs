@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using ADBPhoneExplorer.App.Services;
 using ADBPhoneExplorer.App.ViewModels;
 using ADBPhoneExplorer.App.Views;
@@ -15,6 +17,16 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+
+        // Every window of the application gets the same 256×256 icon. On X11 it is published as
+        // _NET_WM_ICON, so the taskbar/sidebar scales it instead of showing a placeholder glyph.
+        Styles.Add(new Style(selector => selector.OfType<Window>())
+        {
+            Setters =
+            {
+                new Setter(Window.IconProperty, AppIcons.Default)
+            }
+        });
     }
 
     public override void OnFrameworkInitializationCompleted()

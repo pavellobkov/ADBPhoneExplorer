@@ -1121,9 +1121,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 break;
 
             case DataModule.Calls:
-                var calls = ActiveSidebarItem?.Key == "calls.missed"
-                    ? _allCalls.Where(c => c.Type == 3)
-                    : _allCalls.AsEnumerable();
+                var calls = ActiveSidebarItem?.Key switch
+                {
+                    "calls.incoming" => _allCalls.Where(c => c.Type == 1),
+                    "calls.outgoing" => _allCalls.Where(c => c.Type == 2),
+                    "calls.missed" => _allCalls.Where(c => c.Type == 3),
+                    _ => _allCalls.AsEnumerable()
+                };
                 if (query.Length > 0)
                 {
                     calls = calls.Where(c =>
@@ -1245,6 +1249,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         SetCount("contacts.all", _allContacts.Count);
         SetCount("contacts.starred", _allContacts.Count(c => c.Starred));
         SetCount("calls.all", _allCalls.Count);
+        SetCount("calls.incoming", _allCalls.Count(c => c.Type == 1));
+        SetCount("calls.outgoing", _allCalls.Count(c => c.Type == 2));
         SetCount("calls.missed", _allCalls.Count(c => c.Type == 3));
         SetCount("messages.all", _allMessages.Count);
         SetCount("messages.inbox", _allMessages.Count(m => m.Type == 1));
@@ -1790,6 +1796,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         var callsGroup = new SidebarGroup { Title = Loc.T("Журнал вызовов"), Icon = Geometry.Parse("M6 3h3l2 5-2 2a14 14 0 006 6l2-2 5 2v3a2 2 0 01-2 2A18 18 0 013 5a2 2 0 012-2z") };
         callsGroup.Items.Add(new SidebarItem { Key = "calls.all", Title = Loc.T("Все вызовы"), Icon = Geometry.Parse("M4 7h16M4 12h16M4 17h10") });
+        callsGroup.Items.Add(new SidebarItem { Key = "calls.incoming", Title = Loc.T("Входящие вызовы"), Icon = Geometry.Parse("M4 5h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V7a2 2 0 012-2zm8 5v5m0 0l-2-2m2 2l2-2") });
+        callsGroup.Items.Add(new SidebarItem { Key = "calls.outgoing", Title = Loc.T("Исходящие вызовы"), Icon = Geometry.Parse("M4 5h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V7a2 2 0 012-2zm8 10V10m0 0l-2 2m2-2l2 2") });
         callsGroup.Items.Add(new SidebarItem { Key = "calls.missed", Title = Loc.T("Пропущенные"), Icon = Geometry.Parse("M3 12h4l2 5 3-9 2 4h5") });
 
         var messagesGroup = new SidebarGroup { Title = Loc.T("Сообщения"), Icon = Geometry.Parse("M4 5h16v11H8l-4 4V5z") };

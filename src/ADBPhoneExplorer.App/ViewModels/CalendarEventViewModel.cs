@@ -36,6 +36,10 @@ public sealed partial class CalendarEventViewModel : ViewModelBase
     [ObservableProperty]
     private string _title = string.Empty;
 
+    /// <summary>
+    /// Start date. <see cref="DateTime"/> — the type of <c>CalendarDatePicker.SelectedDate</c>;
+    /// any other type makes the binding throw <c>InvalidCastException</c>.
+    /// </summary>
     [ObservableProperty]
     private DateTime? _startDate;
 

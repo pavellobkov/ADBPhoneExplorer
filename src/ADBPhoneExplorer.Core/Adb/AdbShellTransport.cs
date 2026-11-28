@@ -298,6 +298,10 @@ public sealed class AdbShellTransport : IDeviceTransport
         using var sync = device.CreateSyncService();
         var entries = new List<RemoteFileEntry>();
 
+        // The sync protocol returns bare entry names (no directory), so the full path is composed
+        // here: without it every nested folder (and the SD card shortcut) listed nothing.
+        var parent = path.TrimEnd('/');
+
         await foreach (var item in sync.GetDirectoryAsyncListingEx(path, cancellationToken).ConfigureAwait(false))
         {
             var name = item.Path.Split('/').LastOrDefault(segment => segment.Length > 0) ?? item.Path;
@@ -308,7 +312,7 @@ public sealed class AdbShellTransport : IDeviceTransport
 
             entries.Add(new RemoteFileEntry
             {
-                Path = item.Path,
+                Path = parent.Length == 0 ? "/" + name : parent + "/" + name,
                 Name = name,
                 IsDirectory = item.FileMode.HasFlag(UnixFileStatus.Directory),
                 Size = (long)item.Size,

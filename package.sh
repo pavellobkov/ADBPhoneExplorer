@@ -234,6 +234,27 @@ fi
 if want win; then
     echo "== windows =="
     publish win-x64 "$BUILD/win-x64"
+
+    # A real installer (NSIS) is built when makensis is available; the portable ZIP is always made.
+    if NSIS_INFO="$(./scripts/pick-nsis.sh 2>/dev/null)"; then
+        MAKENSIS="${NSIS_INFO%%$'\t'*}"
+        NSIS_DIR="${NSIS_INFO#*$'\t'}"
+        echo "   nsis: $MAKENSIS"
+        (
+            cd "$ROOT/packaging/windows"
+            NSISDIR="$NSIS_DIR" "$MAKENSIS" -V2 \
+                -DVERSION="$VERSION" \
+                -DSOURCE_DIR="$BUILD/win-x64" \
+                -DOUT_FILE="$DIST/ADBPhoneExplorer-$VERSION-win-x64-setup.exe" \
+                -DICON_FILE="$ICONS/adb-phone-explorer.ico" \
+                installer.nsi
+        ) >"$BUILD/nsis.log" 2>&1 || { echo "!! makensis failed, see build/nsis.log" >&2; tail -5 "$BUILD/nsis.log"; }
+        if [ -f "$DIST/ADBPhoneExplorer-$VERSION-win-x64-setup.exe" ]; then
+            echo "   -> dist/ADBPhoneExplorer-$VERSION-win-x64-setup.exe"
+        fi
+    else
+        echo "   makensis not found — the Windows installer (.exe) is skipped, portable ZIP only"
+    fi
     STAGE="$BUILD/winstage/ADBPhoneExplorer-$VERSION-win-x64"
     rm -rf "$BUILD/winstage"
     mkdir -p "$STAGE"

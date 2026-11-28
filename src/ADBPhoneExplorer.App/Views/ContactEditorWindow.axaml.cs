@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using ADBPhoneExplorer.App.ViewModels;
 
@@ -12,6 +13,20 @@ public partial class ContactEditorWindow : Window
     public ContactEditorWindow()
     {
         InitializeComponent();
+
+        // Tunnel phase: a focused text box or date picker must not swallow Esc.
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || e.Handled)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        Close(false);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

@@ -76,17 +76,19 @@ Prebuilt packages are committed to [dist](dist) in this repository. The Debian/U
 package is called **`adb-phone-explorer`**:
 
 ```bash
-sudo apt install ./dist/adb-phone-explorer_1.0.1_amd64.deb   # install (apt resolves it locally)
+sudo apt install ./dist/adb-phone-explorer_1.0.2_amd64.deb   # install (apt resolves it locally)
 adb-phone-explorer                                           # start from a terminal
 apt policy adb-phone-explorer                                # installed version
 sudo apt remove adb-phone-explorer                           # uninstall
 ```
 
-Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.1-1-x86_64.pkg.tar.zst`.
-Windows and macOS: unpack `ADBPhoneExplorer-1.0.1-win-x64.zip` or `ADBPhoneExplorer-1.0.1-osx-*.zip`
-(the macOS `.app` bundle is drag-and-drop to `/Applications`). These archives are self-contained
-(the .NET runtime is included), so Windows needs no installer: `.msi`/`.exe` setup files must be
-built on a Windows machine — WiX refuses to build on Linux.
+Manjaro/Arch: `sudo pacman -U dist/adb-phone-explorer-1.0.2-1-x86_64.pkg.tar.zst`.
+Windows: run `ADBPhoneExplorer-1.0.2-win-x64-setup.exe` (NSIS installer with Start-menu and desktop
+shortcuts plus an uninstaller) or unpack the portable `ADBPhoneExplorer-1.0.2-win-x64.zip`.
+macOS: unpack `ADBPhoneExplorer-1.0.2-osx-*.zip` and drag the `.app` bundle to `/Applications`.
+All builds are self-contained (the .NET runtime is inside). The Windows installer is compiled on
+Linux with NSIS (`makensis`); an `.msi` would need WiX on a Windows machine — WiX refuses to build
+on Linux.
 The packages are built by `./package.sh`; the version comes from `Directory.Build.props`.
 
 ### Connecting a real phone
