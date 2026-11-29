@@ -1,0 +1,101 @@
+<Window
+        xmlns:views="using:ADBPhoneExplorer.App.Views"
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+        x:Class="ADBPhoneExplorer.App.Views.MultiSyncWindow"
+        x:DataType="vm:MultiSyncViewModel"
+        Title="{loc:Tr 'Multi-sync: телефон ↔ файл'}"
+        Width="860" Height="600"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,12">
+      <TextBlock Text="Multi-sync" Classes="title" />
+      <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+      <TextBlock Text="{Binding ErrorMessage}" Classes="danger" FontSize="11" VerticalAlignment="Center"
+                 TextWrapping="Wrap" MaxWidth="420"
+                 IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Button Content="{loc:Tr 'Сравнить'}" Command="{Binding CompareCommand}" MinWidth="110" />
+      <Button Content="{loc:Tr 'Применить'}" Classes="primary" Command="{Binding ApplyCommand}" MinWidth="110" />
+      <Button Content="{loc:Tr 'Закрыть'}" Command="{Binding CloseCommand}" MinWidth="100" IsCancel="True" />
+    </StackPanel>
+
+    <TabControl>
+      <TabItem Header="{loc:Tr 'Контакты'}">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12" Margin="0,10,0,0">
+
+      <Border Grid.Row="0" Classes="card">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{loc:Tr 'Файл контактов:'}" VerticalAlignment="Center" />
+          <SelectableTextBlock Grid.Column="1" Text="{Binding FilePathText}" Classes="muted" FontSize="12"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="2" Content="{loc:Tr 'Выбрать файл…'}" Command="{Binding PickFileCommand}" />
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{loc:Tr 'Направление синхронизации'}" Classes="section" />
+          <StackPanel Orientation="Horizontal" Spacing="24">
+            <RadioButton GroupName="dir" Content="{loc:Tr 'Телефон → файл (сохранить данные телефона в файл)'}"
+                         IsChecked="{Binding PhoneToLocal}" />
+            <RadioButton GroupName="dir" Content="{loc:Tr 'Файл → телефон (добавить/обновить контакты на телефоне)'}"
+                         IsChecked="{Binding PhoneToLocal, Converter={x:Static vm:BoolConverters.Not}}" />
+          </StackPanel>
+          <CheckBox Content="{loc:Tr 'Удалять на телефоне контакты, отсутствующие в файле'}"
+                    IsChecked="{Binding DeleteMissing}" IsVisible="{Binding !PhoneToLocal}" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Row="2" Classes="card" Padding="0">
+        <DataGrid ItemsSource="{Binding PlanRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                  HeadersVisibility="Column">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="{loc:Tr 'Действие'}" Binding="{Binding Action}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+            <DataGridTextColumn Header="{loc:Tr 'Контакт'}" Binding="{Binding Contact}" Width="144" views:DataGridColumnSizer.Weight="1.6" />
+            <DataGridTextColumn Header="{loc:Tr 'Данные'}" Binding="{Binding Details}" Width="180" views:DataGridColumnSizer.Weight="2" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="{loc:Tr 'SMS и календарь'}">
+        <ScrollViewer>
+          <StackPanel Spacing="12" Margin="0,10,0,0">
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{loc:Tr 'СООБЩЕНИЯ SMS'}" Classes="section" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="{loc:Tr 'Экспорт сохраняет все SMS в JSON-файл, импорт добавляет их обратно на телефон через content insert в content://sms.'}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="{loc:Tr 'Экспорт SMS в файл…'}" Command="{Binding ExportSmsCommand}" />
+                  <Button Content="{loc:Tr 'Импорт SMS из файла…'}" Command="{Binding ImportSmsCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding SmsStatus}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{loc:Tr 'КАЛЕНДАРЬ'}" Classes="section" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                           Text="{loc:Tr 'Экспорт в формат iCalendar (.ics), импорт — запись событий в календарь телефона через content://com.android.calendar/events.'}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="{loc:Tr 'Экспорт календаря в файл…'}" Command="{Binding ExportCalendarCommand}" />
+                  <Button Content="{loc:Tr 'Импорт календаря из файла…'}" Command="{Binding ImportCalendarCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding CalendarStatus}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

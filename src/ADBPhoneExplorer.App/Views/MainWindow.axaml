@@ -1,0 +1,648 @@
+<Window
+        xmlns:views="using:ADBPhoneExplorer.App.Views"
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+        xmlns:models="using:ADBPhoneExplorer.Core.Models"
+        xmlns:core="using:ADBPhoneExplorer.Core.Abstractions"
+        x:Class="ADBPhoneExplorer.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="ADB Phone Explorer"
+        Width="1320" Height="820"
+        MinWidth="900" MinHeight="600"
+        FontSize="{Binding UiFontSize}"
+        DragDrop.AllowDrop="True"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Resources>
+    <DataTemplate x:Key="CalendarDayTemplate" x:DataType="vm:CalendarDayCell">
+      <Border Classes="calendarDay" Classes.other="{Binding !IsCurrentMonth}"
+              Classes.today="{Binding IsToday}"
+              ToolTip.Tip="{Binding Header}"
+              DoubleTapped="OnCalendarDayDoubleTapped">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding DayNumber}" Classes="calendarDayNumber" />
+          <StackPanel Spacing="0">
+            <ItemsControl ItemsSource="{Binding Events}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CalendarDayEvent">
+                  <Border Classes="calendarEventChip" ToolTip.Tip="{Binding Tooltip}">
+                    <TextBlock Classes="calendarEventText">
+                      <Run Text="{Binding TimeText}" Foreground="{DynamicResource SkinAccentBrush}" FontSize="10" />
+                      <Run Text="{Binding Title}" />
+                    </TextBlock>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding HiddenText}" IsVisible="{Binding HasHidden}"
+                       Classes="muted" FontSize="10" Margin="2,1,0,0" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
+
+  <DockPanel>
+
+    <!-- ============================ Menu ============================ -->
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="{loc:Tr 'Файл'}">
+        <MenuItem Header="{loc:Tr 'Подключиться к телефону'}">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconConnected}" Fill="{DynamicResource SkinTextBrush}" Width="14" Height="14" Stretch="Uniform" />
+          </MenuItem.Icon>
+          <MenuItem Header="{loc:Tr 'Текущий телефон'}" Command="{Binding ConnectCommand}" InputGesture="Ctrl+K" />
+          <MenuItem x:Name="ConnectDevicesMenu" Header="{loc:Tr 'Выбрать из подключённых…'}" />
+          <Separator />
+          <MenuItem Header="{loc:Tr 'Обновить список телефонов'}" Command="{Binding RefreshDevicesCommand}" />
+        </MenuItem>
+        <MenuItem Header="{loc:Tr 'Отключиться'}" Command="{Binding DisconnectCommand}" />
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Экспорт в vCard…'}" Command="{Binding BackupVCardCommand}" />
+        <MenuItem Header="{loc:Tr 'Экспорт в CSV…'}" Command="{Binding BackupCsvCommand}" />
+        <MenuItem Header="{loc:Tr 'Импорт контактов из файла…'}" Command="{Binding RestoreBackupCommand}" />
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Настройки…'}" Command="{Binding OpenSettingsCommand}" InputGesture="Ctrl+," />
+        <MenuItem Header="{loc:Tr 'Каталог настроек…'}" Command="{Binding OpenSettingsFolderCommand}" />
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Выход'}" Command="{Binding ExitCommand}" InputGesture="Alt+F4" />
+      </MenuItem>
+
+      <MenuItem Header="{loc:Tr 'Вид'}">
+        <MenuItem Header="{loc:Tr 'Боковая панель'}" Command="{Binding ToggleSidebarCommand}" ToggleType="CheckBox"
+                  IsChecked="{Binding IsSidebarVisible, Mode=OneWay}" />
+        <MenuItem Header="{loc:Tr 'Строка состояния'}" Command="{Binding ToggleStatusBarCommand}" ToggleType="CheckBox"
+                  IsChecked="{Binding IsStatusBarVisible, Mode=OneWay}" />
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Обновить данные'}" Command="{Binding RefreshCommand}" InputGesture="F5" />
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Тема оформления (скины)'}">
+          <MenuItem Header="Linux Mint" Command="{Binding ApplySkinCommand}" CommandParameter="mint" />
+          <MenuItem Header="MPE Classic" Command="{Binding ApplySkinCommand}" CommandParameter="mpe" />
+          <MenuItem Header="Graphite" Command="{Binding ApplySkinCommand}" CommandParameter="graphite" />
+          <MenuItem Header="Nord" Command="{Binding ApplySkinCommand}" CommandParameter="nord" />
+          <MenuItem Header="Solarized" Command="{Binding ApplySkinCommand}" CommandParameter="solarized" />
+          <MenuItem Header="Dracula" Command="{Binding ApplySkinCommand}" CommandParameter="dracula" />
+          <MenuItem Header="{loc:Tr 'Высокий контраст'}" Command="{Binding ApplySkinCommand}" CommandParameter="contrast" />
+        </MenuItem>
+        <MenuItem Header="{loc:Tr 'Язык (Language)'}">
+          <MenuItem Header="English" Command="{Binding ApplyLanguageCommand}" CommandParameter="en" />
+          <MenuItem Header="{loc:Tr 'Русский'}" Command="{Binding ApplyLanguageCommand}" CommandParameter="ru" />
+          <MenuItem Header="Deutsch" Command="{Binding ApplyLanguageCommand}" CommandParameter="de" />
+          <MenuItem Header="Ελληνικά" Command="{Binding ApplyLanguageCommand}" CommandParameter="el" />
+          <MenuItem Header="Español" Command="{Binding ApplyLanguageCommand}" CommandParameter="es" />
+          <MenuItem Header="Français" Command="{Binding ApplyLanguageCommand}" CommandParameter="fr" />
+          <MenuItem Header="Italiano" Command="{Binding ApplyLanguageCommand}" CommandParameter="it" />
+          <MenuItem Header="{loc:Tr 'Қазақша'}" Command="{Binding ApplyLanguageCommand}" CommandParameter="kk" />
+          <MenuItem Header="{loc:Tr 'Српски'}" Command="{Binding ApplyLanguageCommand}" CommandParameter="sr" />
+        </MenuItem>
+        <MenuItem Header="{loc:Tr 'Все настройки внешнего вида…'}" Command="{Binding OpenSettingsCommand}" />
+      </MenuItem>
+
+      <MenuItem Header="{loc:Tr 'Дополнительно'}">
+        <MenuItem Header="{loc:Tr 'Multi-sync (телефон ↔ файл)…'}" Command="{Binding OpenMultiSyncCommand}">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconSync}" Fill="{DynamicResource SkinTextBrush}" Width="14" Height="14" Stretch="Uniform" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Создать резервную копию (vCard)…'}" Command="{Binding BackupVCardCommand}" />
+        <MenuItem Header="{loc:Tr 'Создать резервную копию (CSV)…'}" Command="{Binding BackupCsvCommand}" />
+        <MenuItem Header="{loc:Tr 'Восстановить из файла…'}" Command="{Binding RestoreBackupCommand}" />
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Обозреватель файлов телефона…'}" Command="{Binding OpenFileBrowserCommand}">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconBackup}" Fill="{DynamicResource SkinTextBrush}" Width="14" Height="14" Stretch="Uniform" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Tr 'Информация о телефоне…'}" Command="{Binding OpenDeviceInfoCommand}" />
+        <MenuItem Header="{loc:Tr 'Тест соединения…'}" Command="{Binding OpenDiagnosticsCommand}" />
+        <MenuItem Header="{loc:Tr 'Журнал shell-команд…'}" Command="{Binding OpenCommandLogCommand}" />
+        <Separator />
+        <MenuItem Header="{loc:Tr 'Копировать текст последней ошибки'}" Command="{Binding CopyLastErrorCommand}"
+                  ToolTip.Tip="{loc:Tr 'Скопировать в буфер обмена текст последней ошибки — удобно пересылать без скриншота'}" />
+        <MenuItem Header="{loc:Tr 'Открыть журнал ошибок…'}" Command="{Binding ShowErrorLogCommand}" />
+      </MenuItem>
+
+      <MenuItem Header="{loc:Tr 'Справка'}">
+        <MenuItem Header="{loc:Tr 'О программе…'}" Command="{Binding OpenAboutCommand}" />
+      </MenuItem>
+    </Menu>
+
+    <!-- ============================ Toolbar ============================ -->
+    <Border DockPanel.Dock="Top" Classes="toolbar">
+      <StackPanel Spacing="6" ClipToBounds="True">
+
+        <!-- Row 1: the main actions -->
+        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                      VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsDataModule}">
+          <Button Classes="toolbar" Command="{Binding AddContactCommand}" ToolTip.Tip="{loc:Tr 'Добавить контакт (Ctrl+N)'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconAdd}" Fill="{DynamicResource SkinAccentBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Добавить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="toolbar" Command="{Binding OpenContactCardCommand}" ToolTip.Tip="{loc:Tr 'Открыть карточку контакта'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconContacts}" Fill="{DynamicResource SkinTextBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Карточка'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="toolbar" Command="{Binding EditContactCommand}" ToolTip.Tip="{loc:Tr 'Изменить контакт (Enter)'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconEdit}" Fill="{DynamicResource SkinTextBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Изменить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="toolbar" Command="{Binding DeleteCommand}" ToolTip.Tip="{loc:Tr 'Удалить (Delete)'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconDelete}" Fill="{DynamicResource SkinDangerBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Удалить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Classes="verticalDivider" IsVisible="{Binding IsMessagesModule}" />
+          <Button Classes="toolbar" Command="{Binding ReplyToMessageCommand}" IsVisible="{Binding IsMessagesModule}"
+                  ToolTip.Tip="{loc:Tr 'Ответить на выбранное сообщение (открывает окно SMS с номером)'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconMessage}" Fill="{DynamicResource SkinAccentBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Ответить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="toolbar" Command="{Binding DeleteMessageCommand}" IsVisible="{Binding IsMessagesModule}"
+                  ToolTip.Tip="{loc:Tr 'Удалить выбранное сообщение'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconDelete}" Fill="{DynamicResource SkinDangerBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Удалить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Border Classes="verticalDivider" />
+          <Button Classes="toolbar" Command="{Binding SyncCommand}"
+                  ToolTip.Tip="{loc:Tr 'Синхронизировать всё с телефоном: контакты, вызовы, сообщения, календарь (доступно при подключённом телефоне)'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconSync}" Fill="{DynamicResource SkinAccentBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Синхронизировать'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="toolbar" Command="{Binding RefreshCommand}" ToolTip.Tip="{loc:Tr 'Обновить (F5)'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconRefresh}" Fill="{DynamicResource SkinTextBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Обновить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="toolbar" Command="{Binding StopOperationCommand}" IsVisible="{Binding IsBusy}"
+                  ToolTip.Tip="{loc:Tr 'Остановить текущую операцию'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconDisconnected}" Fill="{DynamicResource SkinDangerBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Остановить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          </StackPanel>
+          <Border Classes="verticalDivider" />
+          <Button Classes="toolbar" Command="{Binding ConnectCommand}"
+                  ToolTip.Tip="{loc:Tr 'Подключиться к телефону (Ctrl+K)'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconConnected}" Fill="{DynamicResource SkinSuccessBrush}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Text="{loc:Tr 'Подключить'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        </ScrollViewer>
+
+        <!-- Row 2: search, phone and appearance controls -->
+        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                      VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="16" HorizontalAlignment="Left">
+          <Grid Grid.Column="0" ColumnDefinitions="Auto,*" MinWidth="200" MaxWidth="340">
+            <Path Grid.Column="0" Data="{StaticResource IconSearch}" Fill="{DynamicResource SkinTextMutedBrush}"
+                  Width="15" Height="15" Stretch="Uniform" Margin="9,0,0,0" VerticalAlignment="Center"
+                  IsHitTestVisible="False" />
+            <TextBox Grid.Column="1" Text="{Binding SearchText}" Margin="6,0,0,0"
+                     Watermark="{loc:Tr 'Поиск: имя, номер, e-mail, организация…'}"
+                     BorderThickness="1" />
+          </Grid>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <!-- Phone selector: like in MyPhoneExplorer — you can switch between connected phones -->
+          <Path Data="{StaticResource IconConnected}" Fill="{DynamicResource SkinTextMutedBrush}"
+                Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                    MinWidth="180" MaxWidth="260"
+                    ToolTip.Tip="{loc:Tr 'Телефон, к которому подключаться (ADB-устройство)'}"
+                    PlaceholderText="{loc:Tr 'Телефон не выбран'}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                           Fill="{DynamicResource SkinTextMutedBrush}" />
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Classes="toolbar" Command="{Binding RefreshDevicesCommand}"
+                  ToolTip.Tip="{loc:Tr 'Обновить список подключённых телефонов'}">
+            <Path Data="{StaticResource IconRefresh}" Fill="{DynamicResource SkinTextBrush}"
+                  Width="14" Height="14" Stretch="Uniform" />
+          </Button>
+          <Path Data="{StaticResource IconPalette}" Fill="{DynamicResource SkinTextMutedBrush}"
+                Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding SkinOptions}" SelectedItem="{Binding SelectedSkin}"
+                    MinWidth="150" ToolTip.Tip="{loc:Tr 'Скин оформления'}" />
+          <ComboBox ItemsSource="{Binding FlavourOptions}" SelectedItem="{Binding SelectedFlavour}"
+                    MinWidth="130" ToolTip.Tip="{loc:Tr 'Светлая или тёмная схема'}" />
+          </StackPanel>
+        </Grid>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
+
+    <!-- ============================ Status bar ============================ -->
+    <Border DockPanel.Dock="Bottom" Classes="statusbar" IsVisible="{Binding IsStatusBarVisible}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+          <Path Data="{StaticResource IconConnected}" Fill="{DynamicResource SkinSuccessBrush}"
+                Width="15" Height="15" Stretch="Uniform" IsVisible="{Binding IsConnected}" />
+          <Path Data="{StaticResource IconDisconnected}" Fill="{DynamicResource SkinDangerBrush}"
+                Width="15" Height="15" Stretch="Uniform" IsVisible="{Binding IsDisconnected}" />
+          <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" FontSize="12" />
+        </StackPanel>
+
+        <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding ProgressValue}"
+                     Margin="16,0" Height="6" VerticalAlignment="Center"
+                     IsVisible="{Binding IsProgressVisible}" />
+
+        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="16,0" Spacing="0">
+          <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="12"
+                     TextTrimming="CharacterEllipsis" MaxWidth="520" />
+          <TextBlock Text="{Binding LastCommand}" FontSize="10.5" FontFamily="monospace"
+                     Classes="muted" Opacity="0.85" TextTrimming="CharacterEllipsis" MaxWidth="520"
+                     IsVisible="{Binding ShowVerboseCommand}" />
+        </StackPanel>
+
+        <TextBlock Grid.Column="3" Text="{Binding ItemCountText}" VerticalAlignment="Center" FontSize="12"
+                   FontWeight="SemiBold" Margin="12,0,0,0" />
+      </Grid>
+    </Border>
+
+    <!-- ============================ Window body ============================ -->
+    <Grid ColumnDefinitions="232,Auto,*">
+
+      <!-- Side panel (accordion) -->
+      <Border Grid.Column="0" Classes="sidebar" IsVisible="{Binding IsSidebarVisible}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Margin="12,10,12,6" Spacing="2">
+            <TextBlock Text="{loc:Tr 'ТЕЛЕФОН'}" Classes="section" />
+            <TextBlock Text="{Binding DeviceSummary}" FontSize="12" TextWrapping="Wrap"
+                       Classes="muted" />
+          </StackPanel>
+
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding SidebarGroups}" Margin="0,4,0,12">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SidebarGroup">
+                  <Expander IsExpanded="{Binding IsExpanded}" HorizontalAlignment="Stretch"
+                            Background="Transparent" BorderThickness="0" Padding="0,0,0,4">
+                    <Expander.Header>
+                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                        <Path Data="{Binding Icon}" Fill="{DynamicResource SkinTextMutedBrush}"
+                              Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12"
+                                   VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Expander.Header>
+
+                    <ItemsControl ItemsSource="{Binding Items}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SidebarItem">
+                          <Button Classes="sidebarItem" Classes.active="{Binding IsActive}"
+                                  Command="{Binding SelectCommand}" CommandParameter="{Binding}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                              <Path Grid.Column="0" Data="{Binding Icon}" Fill="{DynamicResource SkinTextBrush}"
+                                    Width="14" Height="14" Stretch="Uniform" Opacity="0.75"
+                                    VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="9,0,0,0" FontSize="12.5"
+                                         VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                              <Border Grid.Column="2" Background="{DynamicResource SkinHeaderBrush}"
+                                      CornerRadius="8" Padding="6,1" MinWidth="20"
+                                      IsVisible="{Binding CountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Text="{Binding CountText}" FontSize="10.5" HorizontalAlignment="Center"
+                                           Classes="muted" />
+                              </Border>
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Expander>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <GridSplitter Grid.Column="1" Width="4" Background="Transparent"
+                    IsVisible="{Binding IsSidebarVisible}" ResizeDirection="Columns" />
+
+      <!-- Central area -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
+
+        <Border Grid.Row="0" Background="{DynamicResource SkinPanelBackground}" Padding="14,8"
+                BorderBrush="{DynamicResource SkinBorderBrush}" BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <TextBlock Text="{Binding ActiveModuleTitle}" Classes="title" VerticalAlignment="Center" />
+              <Border Background="{DynamicResource SkinHeaderBrush}" CornerRadius="10" Padding="8,2"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding ItemCountText}" FontSize="11" Classes="muted" />
+              </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                        IsVisible="{Binding IsBusy}">
+              <TextBlock Text="{loc:Tr 'Чтение с телефона…'}" Classes="muted" FontSize="11" VerticalAlignment="Center" />
+              <!-- Determinate indicator without a running animation: an "infinite" ProgressBar
+                   redraws the window on every frame for the whole duration of a slow phone read,
+                   which crashes X11 and makes the desktop stall. -->
+              <ProgressBar Width="120" Height="5" Minimum="0" Maximum="100"
+                           Value="{Binding ProgressValue}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Banner: the phone is disconnected, but previously loaded data is shown -->
+        <Border Grid.Row="1" IsVisible="{Binding HasCachedData}" VerticalAlignment="Stretch"
+                Background="{DynamicResource SkinHeaderBrush}" BorderBrush="{DynamicResource SkinBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="12,6" Margin="12,0,12,0">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Data="{StaticResource IconWarning}" Fill="{DynamicResource SkinDangerBrush}"
+                  Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
+            <TextBlock Text="{loc:Tr 'Телефон отключён — показаны последние загруженные данные. Редактирование недоступно.'}"
+                       FontSize="11.5" VerticalAlignment="Center" />
+            <Button Classes="link" Content="{loc:Tr 'Подключиться'}" Command="{Binding ConnectCommand}" />
+          </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2" Margin="12">
+
+          <!-- Contacts -->
+          <DataGrid Name="ContactsGrid" ItemsSource="{Binding Contacts}" SelectedItem="{Binding SelectedContact}"
+                    DoubleTapped="OnContactsDoubleTapped"
+                    IsVisible="{Binding IsContactsModule}" AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserSortColumns="True" CanUserResizeColumns="True" CanUserReorderColumns="True"
+                    GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                    RowHeight="{Binding RowHeight}">
+            <DataGrid.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="{loc:Tr 'Открыть карточку'}" Command="{Binding OpenContactCardCommand}" />
+                <MenuItem Header="{loc:Tr 'Написать SMS'}" Command="{Binding SendSmsCommand}" />
+                <MenuItem Header="{loc:Tr 'Позвонить'}" Command="{Binding DialContactCommand}" />
+                <Separator />
+                <MenuItem Header="{loc:Tr 'Изменить'}" Command="{Binding EditContactCommand}" />
+                <MenuItem Header="{loc:Tr 'Удалить'}" Command="{Binding DeleteCommand}" />
+                <Separator />
+                <MenuItem Header="{loc:Tr 'Копировать номер'}" Command="{Binding CopyPhoneCommand}" />
+                <MenuItem Header="{loc:Tr 'Копировать данные контакта'}" Command="{Binding CopyContactDataCommand}" />
+              </ContextMenu>
+            </DataGrid.ContextMenu>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="" Binding="{Binding StarMark}" Width="28" CanUserSort="False" />
+              <DataGridTextColumn Header="{loc:Tr 'Имя'}" Binding="{Binding EffectiveDisplayName}" Width="171" views:DataGridColumnSizer.Weight="1.9" />
+              <DataGridTextColumn Header="{loc:Tr 'Мобильный'}" Binding="{Binding PrimaryMobile}" Width="153" views:DataGridColumnSizer.Weight="1.7" />
+              <DataGridTextColumn Header="{loc:Tr 'Мобильный 2'}" Binding="{Binding SecondaryMobile}" Width="135" views:DataGridColumnSizer.Weight="1.5" />
+              <DataGridTextColumn Header="{loc:Tr 'Домашний'}" Binding="{Binding HomePhone}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+              <DataGridTextColumn Header="{loc:Tr 'Рабочий'}" Binding="{Binding WorkPhone}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+              <DataGridTextColumn Header="E-mail" Binding="{Binding PrimaryEmail}" Width="171" views:DataGridColumnSizer.Weight="1.9" />
+              <DataGridTextColumn Header="{loc:Tr 'Организация'}" Binding="{Binding Organization}" Width="153" views:DataGridColumnSizer.Weight="1.7" />
+              <DataGridTextColumn Header="{loc:Tr 'Источник'}" Binding="{Binding SourceDisplay}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <!-- Call log -->
+          <DataGrid ItemsSource="{Binding Calls}" SelectedItem="{Binding SelectedCall}"
+                    IsVisible="{Binding IsCallsModule}" AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserSortColumns="True" HeadersVisibility="Column" RowHeight="{Binding RowHeight}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="{loc:Tr 'Контакт'}" Binding="{Binding ContactDisplay}" Width="180" views:DataGridColumnSizer.Weight="2" />
+              <DataGridTextColumn Header="{loc:Tr 'Номер'}" Binding="{Binding Number}" Width="144" views:DataGridColumnSizer.Weight="1.6" />
+              <DataGridTextColumn Header="{loc:Tr 'Направление'}" Binding="{Binding DirectionText}" Width="108" views:DataGridColumnSizer.Weight="1.2" />
+              <DataGridTextColumn Header="{loc:Tr 'Дата'}" Binding="{Binding DateText}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+              <DataGridTextColumn Header="{loc:Tr 'Длительность'}" Binding="{Binding DurationText}" Width="90" views:DataGridColumnSizer.Weight="1" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <!-- Messages -->
+          <DataGrid Name="MessagesGrid" ItemsSource="{Binding Messages}" SelectedItem="{Binding SelectedMessage}"
+                    IsVisible="{Binding IsMessagesModule}" AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserSortColumns="True" HeadersVisibility="Column" RowHeight="{Binding RowHeight}">
+            <DataGrid.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="{loc:Tr 'Ответить'}" Command="{Binding ReplyToMessageCommand}" />
+                <MenuItem Header="{loc:Tr 'Удалить'}" Command="{Binding DeleteMessageCommand}" />
+              </ContextMenu>
+            </DataGrid.ContextMenu>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="{loc:Tr 'От / Кому'}" Binding="{Binding ContactDisplay}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+              <DataGridTextColumn Header="{loc:Tr 'Сообщение'}" Binding="{Binding Preview}" Width="270" views:DataGridColumnSizer.Weight="3" />
+              <DataGridTextColumn Header="{loc:Tr 'Направление'}" Binding="{Binding DirectionText}" Width="99" views:DataGridColumnSizer.Weight="1.1" />
+              <DataGridTextColumn Header="{loc:Tr 'Дата'}" Binding="{Binding DateText}" Width="117" views:DataGridColumnSizer.Weight="1.3" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <!-- Bookmarks -->
+          <DataGrid ItemsSource="{Binding Bookmarks}" SelectedItem="{Binding SelectedBookmark}"
+                    IsVisible="{Binding IsBookmarksModule}" AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserSortColumns="True" HeadersVisibility="Column" RowHeight="{Binding RowHeight}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="{loc:Tr 'Название'}" Binding="{Binding Title}" Width="144" views:DataGridColumnSizer.Weight="1.6" />
+              <DataGridTextColumn Header="{loc:Tr 'Адрес'}" Binding="{Binding Url}" Width="270" views:DataGridColumnSizer.Weight="3" />
+              <DataGridTextColumn Header="{loc:Tr 'Посещений'}" Binding="{Binding Visits}" Width="90" views:DataGridColumnSizer.Weight="1" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <!-- Events (list) -->
+          <DataGrid ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}"
+                    IsVisible="{Binding IsCalendarListVisible}" AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserSortColumns="True" HeadersVisibility="Column" RowHeight="{Binding RowHeight}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="{loc:Tr 'Начало'}" Binding="{Binding WhenText}" Width="117" views:DataGridColumnSizer.Weight="1.3" />
+              <DataGridTextColumn Header="{loc:Tr 'Событие'}" Binding="{Binding Title}" Width="180" views:DataGridColumnSizer.Weight="2" />
+              <DataGridTextColumn Header="{loc:Tr 'Место'}" Binding="{Binding Location}" Width="144" views:DataGridColumnSizer.Weight="1.6" />
+              <DataGridTextColumn Header="{loc:Tr 'Описание'}" Binding="{Binding Description}" Width="180" views:DataGridColumnSizer.Weight="2" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <!-- Calendar: like in MyPhoneExplorer — a month grid with events -->
+          <Grid IsVisible="{Binding IsCalendarMonthVisible}" RowDefinitions="Auto,Auto,*" RowSpacing="6">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+              <Button Classes="toolbar" Command="{Binding PreviousMonthCommand}"
+                      ToolTip.Tip="{loc:Tr 'Предыдущий месяц'}">
+                <Path Data="{StaticResource IconChevronLeft}" Fill="{DynamicResource SkinTextBrush}"
+                      Width="14" Height="14" Stretch="Uniform" />
+              </Button>
+              <Button Grid.Column="1" Classes="toolbar" Command="{Binding NextMonthCommand}"
+                      Margin="2,0,0,0" ToolTip.Tip="{loc:Tr 'Следующий месяц'}">
+                <Path Data="{StaticResource IconChevronRight}" Fill="{DynamicResource SkinTextBrush}"
+                      Width="14" Height="14" Stretch="Uniform" />
+              </Button>
+              <TextBlock Grid.Column="2" Text="{Binding CalendarMonthTitle}" Classes="title"
+                         VerticalAlignment="Center" Margin="12,0,12,0" MinWidth="150" />
+              <Button Grid.Column="3" Content="{loc:Tr 'Сегодня'}" Classes="toolbar"
+                      Command="{Binding CalendarTodayCommand}" />
+              <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6">
+                <Button Content="{loc:Tr 'Список'}" Command="{Binding ToggleCalendarViewCommand}"
+                        ToolTip.Tip="{loc:Tr 'Переключить календарь между сеткой месяца и списком событий'}" />
+                <Button Content="{loc:Tr 'Новое событие'}" Classes="primary"
+                        Command="{Binding AddEventCommand}"
+                        ToolTip.Tip="{loc:Tr 'Добавить событие в календарь телефона'}" />
+              </StackPanel>
+            </Grid>
+
+            <!-- Header: week number + weekdays (Mon — Sun) -->
+            <Grid Grid.Row="1" ColumnDefinitions="30,*">
+              <TextBlock Text="#" Classes="calendarWeekNumber" />
+              <UniformGrid Grid.Column="1" Columns="7">
+                <TextBlock Text="{loc:Tr 'Пн'}" Classes="calendarWeekday" />
+                <TextBlock Text="{loc:Tr 'Вт'}" Classes="calendarWeekday" />
+                <TextBlock Text="{loc:Tr 'Ср'}" Classes="calendarWeekday" />
+                <TextBlock Text="{loc:Tr 'Чт'}" Classes="calendarWeekday" />
+                <TextBlock Text="{loc:Tr 'Пт'}" Classes="calendarWeekday" />
+                <TextBlock Text="{loc:Tr 'Сб'}" Classes="calendarWeekday" />
+                <TextBlock Text="{loc:Tr 'Вс'}" Classes="calendarWeekday" />
+              </UniformGrid>
+            </Grid>
+
+            <ItemsControl Grid.Row="2" ItemsSource="{Binding CalendarWeeks}" VerticalAlignment="Stretch">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CalendarWeekRow">
+                  <Grid ColumnDefinitions="30,*">
+                    <TextBlock Text="{Binding WeekNumberText}" Classes="calendarWeekNumber" />
+                    <UniformGrid Grid.Column="1" Columns="7">
+                      <ContentControl Content="{Binding Monday}" ContentTemplate="{StaticResource CalendarDayTemplate}" />
+                      <ContentControl Content="{Binding Tuesday}" ContentTemplate="{StaticResource CalendarDayTemplate}" />
+                      <ContentControl Content="{Binding Wednesday}" ContentTemplate="{StaticResource CalendarDayTemplate}" />
+                      <ContentControl Content="{Binding Thursday}" ContentTemplate="{StaticResource CalendarDayTemplate}" />
+                      <ContentControl Content="{Binding Friday}" ContentTemplate="{StaticResource CalendarDayTemplate}" />
+                      <ContentControl Content="{Binding Saturday}" ContentTemplate="{StaticResource CalendarDayTemplate}" />
+                      <ContentControl Content="{Binding Sunday}" ContentTemplate="{StaticResource CalendarDayTemplate}" />
+                    </UniformGrid>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+
+          <!-- Phone file browser (in the left panel, like "File browser" in MPE) -->
+          <Grid IsVisible="{Binding IsFilesModule}" ColumnDefinitions="200,Auto,*" RowDefinitions="Auto,*"
+                RowSpacing="10">
+            <Grid Grid.Row="0" Grid.ColumnSpan="3" ColumnDefinitions="Auto,*,Auto">
+              <Button Classes="toolbar" Command="{Binding Files.GoUpCommand}"
+                      ToolTip.Tip="{loc:Tr 'На уровень выше'}">
+                <Path Data="{StaticResource IconChevronLeft}" Fill="{DynamicResource SkinTextBrush}"
+                      Width="14" Height="14" Stretch="Uniform" />
+              </Button>
+              <TextBox Grid.Column="1" Text="{Binding Files.CurrentPath}" Margin="6,0,0,0"
+                       Watermark="/sdcard" ToolTip.Tip="{loc:Tr 'Путь на телефоне'}" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0">
+                <Button Content="{loc:Tr 'Открыть'}" Command="{Binding Files.LoadCommand}"
+                        ToolTip.Tip="{loc:Tr 'Перечитать каталог'}" />
+                <Button Content="{loc:Tr 'Скачать'}" Command="{Binding Files.DownloadCommand}"
+                        ToolTip.Tip="{loc:Tr 'Сохранить выбранный файл на компьютер'}" />
+                <Button Content="{loc:Tr 'Загрузить'}" Command="{Binding Files.UploadCommand}"
+                        ToolTip.Tip="{loc:Tr 'Загрузить файл с компьютера в текущую папку'}" />
+                <Button Content="{loc:Tr 'Удалить'}" Command="{Binding Files.DeleteCommand}"
+                        ToolTip.Tip="{loc:Tr 'Удалить выбранный файл или папку'}" />
+                <Button Content="{loc:Tr 'Новая папка'}" Command="{Binding Files.CreateFolderCommand}" />
+              </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="8">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 'ХРАНИЛИЩЕ'}" Classes="section" Margin="4,0,0,4" />
+                <ItemsControl ItemsSource="{Binding Files.Shortcuts}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FileShortcut">
+                      <Button Classes="sidebarItem" HorizontalAlignment="Stretch"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Files.NavigateCommand}"
+                              CommandParameter="{Binding Path}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Path Data="{StaticResource IconBackup}" Fill="{DynamicResource SkinTextMutedBrush}"
+                                Width="13" Height="13" Stretch="Uniform" />
+                          <TextBlock Text="{Binding Title}" FontSize="12" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="*,Auto">
+              <DataGrid ItemsSource="{Binding Files.Entries}" SelectedItem="{Binding Files.SelectedEntry}"
+                        AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True"
+                        HeadersVisibility="Column" RowHeight="{Binding RowHeight}"
+                        DoubleTapped="OnFilesDoubleTapped">
+                <DataGrid.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{loc:Tr 'Открыть'}" Command="{Binding Files.OpenCommand}" />
+                    <MenuItem Header="{loc:Tr 'Скачать'}" Command="{Binding Files.DownloadCommand}" />
+                    <MenuItem Header="{loc:Tr 'Удалить'}" Command="{Binding Files.DeleteCommand}" />
+                  </ContextMenu>
+                </DataGrid.ContextMenu>
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn Header="{loc:Tr 'Название'}" Width="216" views:DataGridColumnSizer.Weight="2.4">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="core:RemoteFileEntry">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                          <Path Data="{StaticResource IconBookmark}" Fill="{DynamicResource SkinTextMutedBrush}"
+                                Width="12" Height="12" Stretch="Uniform" />
+                          <TextBlock Text="{Binding Name}" FontSize="12.5" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="{loc:Tr 'Размер'}" Binding="{Binding SizeText}" Width="90" views:DataGridColumnSizer.Weight="1" />
+                  <DataGridTextColumn Header="{loc:Tr 'Изменён'}" Binding="{Binding DateText}" Width="126" views:DataGridColumnSizer.Weight="1.4" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Grid.Row="1" Text="{Binding Files.StatusText}" Classes="muted" FontSize="11"
+                         Margin="2,6,0,0" TextWrapping="Wrap" />
+            </Grid>
+          </Grid>
+
+          <!-- Hint shown while files are dragged over the window -->
+          <Border Name="DropHint" IsVisible="False" Background="#CC000000" CornerRadius="8"
+                  Margin="40" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                  IsHitTestVisible="False">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+              <Path Data="{StaticResource IconRestore}" Fill="White" Width="48" Height="48" Stretch="Uniform"
+                    HorizontalAlignment="Center" />
+              <TextBlock Text="{loc:Tr 'Отпустите файл, чтобы импортировать контакты (vCard/CSV)'}"
+                         Foreground="White" FontSize="16" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <!-- Placeholder when no phone is connected -->
+          <Border IsVisible="{Binding ShowEmptyState}" Background="{DynamicResource SkinWindowBackground}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="520">
+              <Path Data="{StaticResource IconDisconnected}" Fill="{DynamicResource SkinTextMutedBrush}"
+                    Width="56" Height="56" Stretch="Uniform" HorizontalAlignment="Center" />
+              <TextBlock Text="{loc:Tr 'Телефон не подключён'}" Classes="title" HorizontalAlignment="Center" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center" FontSize="12.5"
+                         Text="{loc:Tr 'Подключите устройство по USB с включённой отладкой или включите демо-режим в настройках, чтобы посмотреть приложение без телефона.'}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                <Button Classes="primary" Content="{loc:Tr 'Подключиться'}" Command="{Binding ConnectCommand}" />
+                <Button Content="{loc:Tr 'Настройки'}" Command="{Binding OpenSettingsCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

@@ -1,0 +1,21 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The target stays .NET 8 (as required by the spec), but the application also runs on newer
+         runtimes (.NET 9/10/…) when no 8th is installed. This ends up in
+         ADBPhoneExplorer.runtimeconfig.json and needs no extra packages. -->
+    <RollForward>LatestMajor</RollForward>
+    <Version>1.0.4</Version>
+    <AvaloniaVersion>11.3.13</AvaloniaVersion>
+    <AdvancedSharpAdbClientVersion>3.7.17</AdvancedSharpAdbClientVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;NU1701</NoWarn>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+
+</Project>

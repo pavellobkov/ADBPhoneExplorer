@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ADBPhoneExplorer.Screenshots</RootNamespace>
+    <AssemblyName>ADBPhoneExplorer.Screenshots</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/ADBPhoneExplorer.App/ADBPhoneExplorer.App.csproj" />
+    <ProjectReference Include="../../src/ADBPhoneExplorer.Core/ADBPhoneExplorer.Core.csproj" />
+  </ItemGroup>
+
+</Project>

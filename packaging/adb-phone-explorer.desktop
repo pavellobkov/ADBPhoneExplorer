@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ADB Phone Explorer
+GenericName=Mobile Device Manager
+Comment=Mobile Device Manager for Android phones over ADB
+Comment[ru]=Менеджер мобильных устройств: Android-телефон через ADB
+Exec=adb-phone-explorer %U
+TryExec=adb-phone-explorer
+Icon=adb-phone-explorer
+Terminal=false
+Categories=Utility;
+Keywords=android;adb;contacts;sms;phone;contacts-manager;
+StartupNotify=true
+StartupWMClass=ADBPhoneExplorer
+X-GNOME-UsesNotifications=true

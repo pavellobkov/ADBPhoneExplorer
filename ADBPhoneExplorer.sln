@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{F6E284F6-5DD1-4415-A0BA-6113C55EB927}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ADBPhoneExplorer.Core", "src\ADBPhoneExplorer.Core\ADBPhoneExplorer.Core.csproj", "{B95A7B1F-101B-40CC-9B9B-9CDC1F63943E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ADBPhoneExplorer.App", "src\ADBPhoneExplorer.App\ADBPhoneExplorer.App.csproj", "{FC40B8FC-74E0-4A26-B955-33AC587E7AD9}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9AE24125-FB5E-4609-A85E-72B078B46682}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ADBPhoneExplorer.Core.Tests", "tests\ADBPhoneExplorer.Core.Tests\ADBPhoneExplorer.Core.Tests.csproj", "{D2D32EF0-AD66-4F72-B2EC-2B9E207BE659}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{3F30100E-C5BF-4948-AD84-FC6460681870}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ADBPhoneExplorer.Screenshots", "tools\ADBPhoneExplorer.Screenshots\ADBPhoneExplorer.Screenshots.csproj", "{6C57DDAF-77C7-4E69-82C0-890B5FE7BE58}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B95A7B1F-101B-40CC-9B9B-9CDC1F63943E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B95A7B1F-101B-40CC-9B9B-9CDC1F63943E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B95A7B1F-101B-40CC-9B9B-9CDC1F63943E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B95A7B1F-101B-40CC-9B9B-9CDC1F63943E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FC40B8FC-74E0-4A26-B955-33AC587E7AD9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FC40B8FC-74E0-4A26-B955-33AC587E7AD9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FC40B8FC-74E0-4A26-B955-33AC587E7AD9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FC40B8FC-74E0-4A26-B955-33AC587E7AD9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D2D32EF0-AD66-4F72-B2EC-2B9E207BE659}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2D32EF0-AD66-4F72-B2EC-2B9E207BE659}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D2D32EF0-AD66-4F72-B2EC-2B9E207BE659}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D2D32EF0-AD66-4F72-B2EC-2B9E207BE659}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6C57DDAF-77C7-4E69-82C0-890B5FE7BE58}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6C57DDAF-77C7-4E69-82C0-890B5FE7BE58}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6C57DDAF-77C7-4E69-82C0-890B5FE7BE58}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6C57DDAF-77C7-4E69-82C0-890B5FE7BE58}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{B95A7B1F-101B-40CC-9B9B-9CDC1F63943E} = {F6E284F6-5DD1-4415-A0BA-6113C55EB927}
+		{FC40B8FC-74E0-4A26-B955-33AC587E7AD9} = {F6E284F6-5DD1-4415-A0BA-6113C55EB927}
+		{D2D32EF0-AD66-4F72-B2EC-2B9E207BE659} = {9AE24125-FB5E-4609-A85E-72B078B46682}
+		{6C57DDAF-77C7-4E69-82C0-890B5FE7BE58} = {3F30100E-C5BF-4948-AD84-FC6460681870}
+	EndGlobalSection
+EndGlobal

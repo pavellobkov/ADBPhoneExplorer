@@ -1,0 +1,43 @@
+<Window
+        xmlns:loc="using:ADBPhoneExplorer.App.Localization"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ADBPhoneExplorer.App.ViewModels"
+        x:Class="ADBPhoneExplorer.App.Views.DeviceInfoWindow"
+        x:DataType="vm:DeviceInfoViewModel"
+        Title="{loc:Tr 'Информация о телефоне'}"
+        Width="720" Height="620"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,12">
+      <TextBlock Text="{Binding Header}" Classes="title" />
+      <TextBlock Text="{loc:Tr 'Сведения получены командами getprop, dumpsys battery, wm size и df'}" Classes="muted" FontSize="11" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+      <Button Content="{loc:Tr 'Обновить'}" Command="{Binding LoadCommand}" />
+      <Button Content="{loc:Tr 'Копировать всё'}" Click="OnCopyAll" ToolTip.Tip="{loc:Tr 'Скопировать сведения о телефоне в буфер обмена'}" />
+      <Button Content="{loc:Tr 'Закрыть'}" Classes="primary" Click="OnClose" MinWidth="100" IsCancel="True" IsDefault="True" />
+    </StackPanel>
+
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:InfoRow">
+            <Grid ColumnDefinitions="240,*" Margin="0,0,0,1">
+              <Border Background="{DynamicResource SkinHeaderBrush}" Padding="10,6"
+                      BorderBrush="{DynamicResource SkinBorderBrush}" BorderThickness="0,1,0,1">
+                <TextBlock Text="{Binding Name}" FontSize="12" Classes="muted" />
+              </Border>
+              <Border Grid.Column="1" Background="{DynamicResource SkinSurfaceBackground}" Padding="10,6"
+                      BorderBrush="{DynamicResource SkinBorderBrush}" BorderThickness="0,1,0,1">
+                <SelectableTextBlock Text="{Binding Value}" FontSize="12" TextWrapping="Wrap" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</Window>
