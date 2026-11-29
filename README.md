@@ -91,7 +91,7 @@ but **none of them includes `adb.exe`** — see the requirements above.
 **Linux Mint / Ubuntu / Debian** — the package is called **`adb-phone-explorer`**:
 
 ```bash
-sudo apt install ./dist/adb-phone-explorer_1.0.3_amd64.deb   # install or upgrade in place
+sudo apt install ./dist/adb-phone-explorer_1.0.4_amd64.deb   # install or upgrade in place
 adb-phone-explorer                                           # start from a terminal
 apt policy adb-phone-explorer                                # installed version
 sudo apt remove adb-phone-explorer                           # uninstall
@@ -100,25 +100,25 @@ sudo apt remove adb-phone-explorer                           # uninstall
 **Manjaro / Arch Linux**:
 
 ```bash
-sudo pacman -U dist/adb-phone-explorer-1.0.3-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/adb-phone-explorer-1.0.4-1-x86_64.pkg.tar.zst
 ```
 
 **Windows** — run the installer, it upgrades a previous version in place and adds an entry to
 "Apps & features":
 
 ```text
-ADBPhoneExplorer-1.0.3-win-x64-setup.exe   (64-bit systems)
-ADBPhoneExplorer-1.0.3-win-x86-setup.exe   (32-bit systems)
+ADBPhoneExplorer-1.0.4-win-x64-setup.exe   (64-bit systems)
+ADBPhoneExplorer-1.0.4-win-x86-setup.exe   (32-bit systems)
 ```
 
-The portable variants `ADBPhoneExplorer-1.0.3-win-x64.zip` / `-win-x86.zip` work without
+The portable variants `ADBPhoneExplorer-1.0.4-win-x64.zip` / `-win-x86.zip` work without
 installation (unpack and run).
 
 **macOS** (not tested) — unpack the archive matching your Mac and drag the bundle to `/Applications`:
 
 ```text
-ADBPhoneExplorer-1.0.3-osx-arm64.zip   (Apple Silicon)
-ADBPhoneExplorer-1.0.3-osx-x64.zip     (Intel)
+ADBPhoneExplorer-1.0.4-osx-arm64.zip   (Apple Silicon)
+ADBPhoneExplorer-1.0.4-osx-x64.zip     (Intel)
 ```
 
 The packages are built by `./package.sh`; the version comes from `Directory.Build.props`. The
@@ -284,7 +284,7 @@ table on a real phone), and data is read in chunks so the contact list fills pro
 | Phone is not visible over Wi-Fi | It has to be connected over USB once and switched with `adb tcpip 5555` (the app does it when the cable is plugged in); after a reboot repeat it |
 | The import screen appeared on the phone but no contacts were added | Press **"Import"** on the phone — the application only prepares the file; the check afterwards reports the real result |
 | "Can it work over Bluetooth?" | Not yet — ADB has no Bluetooth transport, so only USB or Wi-Fi ADB; Bluetooth support is planned for a later version |
-| The window hangs after choosing another phone | Fixed since 1.0.3: the connection runs off the UI thread, fails within 15 s and can be cancelled with "Stop"; if it still happens, send `~/.config/ADBPhoneExplorer/diag.log` |
+| The window hangs after choosing another phone | Fixed since 1.0.4: the connection runs off the UI thread, fails within 15 s and can be cancelled with "Stop"; if it still happens, send `~/.config/ADBPhoneExplorer/diag.log` |
 | App freezes after the desktop resumes | Check the system journal — a Cinnamon/muffin crash after S3 resume is a system issue, not the app |
 
 ## License

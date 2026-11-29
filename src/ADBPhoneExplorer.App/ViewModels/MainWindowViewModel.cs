@@ -1472,8 +1472,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     .ConfigureAwait(true);
                 if (saved)
                 {
+                    // Only this contact is re-read from the phone, the rest of the list stays.
+                    await ReloadContactInPlaceAsync(contact.RawContactId).ConfigureAwait(true);
                     StatusText = Loc.T("Контакт сохранён");
-                    await RefreshAsync().ConfigureAwait(true);
                 }
 
                 break;
@@ -1485,7 +1486,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 break;
 
             case ContactCardAction.Changed:
-                await RefreshAsync().ConfigureAwait(true);
+                // A photo or a field changed right in the card: one contact is enough to re-read.
+                await ReloadContactInPlaceAsync(contact.RawContactId).ConfigureAwait(true);
                 break;
         }
     }
@@ -1678,7 +1680,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var changed = await _windows.ShowContactEditorAsync(SelectedContact.Clone(), isNew: false).ConfigureAwait(true);
         if (changed)
         {
-            await RefreshAsync().ConfigureAwait(true);
+            // Only this contact is re-read: the whole list does not have to travel from the phone
+            // (on a big address book that is minutes instead of a fraction of a second).
+            await ReloadContactInPlaceAsync(SelectedContact.RawContactId).ConfigureAwait(true);
             StatusText = Loc.T("Контакт сохранён");
         }
     }
@@ -1717,9 +1721,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             switch (ActiveModule)
             {
                 case DataModule.Contacts when SelectedContact is not null && _session.Contacts is not null:
-                    await _session.Contacts.DeleteContactAsync(SelectedContact).ConfigureAwait(true);
-                    StatusText = Loc.T("Удалён контакт: {0}", SelectedContact.EffectiveDisplayName);
-                    break;
+                {
+                    var deleted = SelectedContact;
+                    await _session.Contacts.DeleteContactAsync(deleted).ConfigureAwait(true);
+
+                    // The phone is already updated — remove the row locally, no full re-read.
+                    RemoveContactInPlace(deleted);
+                    StatusText = Loc.T("Удалён контакт: {0}", deleted.EffectiveDisplayName);
+                    return;
+                }
 
                 case DataModule.Calls when SelectedCall is not null && _session.CallLog is not null:
                     await _session.CallLog.DeleteCallAsync(SelectedCall.Id).ConfigureAwait(true);
@@ -1756,6 +1766,59 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         DataModule.Messages => Loc.T("Удалить сообщение от «{0}»?", SelectedMessage?.Address),
         _ => Loc.T("Удалить выбранную запись?")
     };
+
+    /// <summary>
+    /// Re-reads a single contact from the phone and replaces it in the list (after saving).
+    /// </summary>
+    private async Task ReloadContactInPlaceAsync(long rawContactId)
+    {
+        if (_session.Contacts is null)
+        {
+            return;
+        }
+
+        var index = _allContacts.FindIndex(contact => contact.RawContactId == rawContactId);
+        if (index < 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var fresh = await _session.Contacts.GetContactAsync(rawContactId).ConfigureAwait(true);
+            if (fresh is null)
+            {
+                return;
+            }
+
+            _allContacts[index] = fresh;
+            _accounts = BuildAccountList(_allContacts);
+            ApplyFilters();
+            UpdateCounts();
+
+            SelectedContact = Contacts.FirstOrDefault(contact => contact.RawContactId == rawContactId);
+        }
+        catch (Exception ex)
+        {
+            // The contact was saved on the phone; the list simply keeps the old copy.
+            StatusText = Loc.T("Контакт сохранён, но список не удалось обновить: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>Removes a deleted contact from the local lists (no re-read of the phone).</summary>
+    private void RemoveContactInPlace(Contact contact)
+    {
+        _allContacts.RemoveAll(item => item.RawContactId == contact.RawContactId);
+
+        if (SelectedContact is { } selected && selected.RawContactId == contact.RawContactId)
+        {
+            SelectedContact = null;
+        }
+
+        _accounts = BuildAccountList(_allContacts);
+        ApplyFilters();
+        UpdateCounts();
+    }
 
     private bool CanDelete() => !IsBusy && ActiveModule switch
     {

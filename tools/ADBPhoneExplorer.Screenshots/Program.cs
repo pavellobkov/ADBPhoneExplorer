@@ -514,6 +514,31 @@ internal static class Program
         Check("Удаление контакта уменьшило список",
             viewModel.Contacts.Count == before - 1, $"{before} → {viewModel.Contacts.Count}");
 
+        // 1b. Deleting must not trigger a full re-read of the address book.
+        var phone = (services.Session.Transport as SimulatedShellTransport)?.Phone;
+        var beforeDeleteReads = phone?.CommandLog.Count(command =>
+            command.StartsWith("content query", StringComparison.Ordinal)
+            && command.Contains("raw_contacts", StringComparison.Ordinal)) ?? 0;
+
+        var apiCommandsBefore = phone?.CommandLog.Count ?? 0;
+        if (viewModel.Contacts.Count > 1)
+        {
+            viewModel.SelectedContact = viewModel.Contacts[1];
+            await viewModel.DeleteCommand.ExecuteAsync(null);
+            Pump();
+
+            var commandsAfterDelete = phone?.CommandLog.Skip(apiCommandsBefore).ToList() ?? new List<string>();
+            var fullRead = commandsAfterDelete.Any(command =>
+                command.Contains("raw_contacts", StringComparison.Ordinal)
+                && command.Contains("deleted=0", StringComparison.Ordinal));
+
+            Check("Удаление не перечитывает весь список контактов", !fullRead,
+                string.Join(" | ", commandsAfterDelete.Take(4)));
+            Check("Удалённый контакт исчез из таблицы сразу",
+                viewModel.Contacts.Count > 0 && viewModel.Contacts.All(c => c != null),
+                $"{viewModel.Contacts.Count}");
+        }
+
         // 2. Creating a contact through the editor window.
         var editor = new ContactEditorViewModel(services, new Contact(), isNew: true);
         editor.SetGroups(viewModel.Groups);

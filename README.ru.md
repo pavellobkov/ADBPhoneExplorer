@@ -92,7 +92,7 @@ sudo pacman -S --needed dotnet-sdk dotnet-runtime android-tools
 **Linux Mint / Ubuntu / Debian** — пакет называется **`adb-phone-explorer`**:
 
 ```bash
-sudo apt install ./dist/adb-phone-explorer_1.0.3_amd64.deb   # установка или обновление поверх
+sudo apt install ./dist/adb-phone-explorer_1.0.4_amd64.deb   # установка или обновление поверх
 adb-phone-explorer                                           # запуск из терминала
 apt policy adb-phone-explorer                                # установленная версия
 sudo apt remove adb-phone-explorer                           # удаление
@@ -101,25 +101,25 @@ sudo apt remove adb-phone-explorer                           # удаление
 **Manjaro / Arch Linux**:
 
 ```bash
-sudo pacman -U dist/adb-phone-explorer-1.0.3-1-x86_64.pkg.tar.zst
+sudo pacman -U dist/adb-phone-explorer-1.0.4-1-x86_64.pkg.tar.zst
 ```
 
 **Windows** — запустите установщик: он обновляет предыдущую версию на месте и добавляет запись в
 «Установка и удаление программ»:
 
 ```text
-ADBPhoneExplorer-1.0.3-win-x64-setup.exe   (64-битные системы)
-ADBPhoneExplorer-1.0.3-win-x86-setup.exe   (32-битные системы)
+ADBPhoneExplorer-1.0.4-win-x64-setup.exe   (64-битные системы)
+ADBPhoneExplorer-1.0.4-win-x86-setup.exe   (32-битные системы)
 ```
 
-Портативные варианты `ADBPhoneExplorer-1.0.3-win-x64.zip` / `-win-x86.zip` работают без установки
+Портативные варианты `ADBPhoneExplorer-1.0.4-win-x64.zip` / `-win-x86.zip` работают без установки
 (распаковать и запустить).
 
 **macOS**(Не проверялось) — распакуйте архив под свой Mac и перетащите бандл в `/Applications`:
 
 ```text
-ADBPhoneExplorer-1.0.3-osx-arm64.zip   (Apple Silicon)
-ADBPhoneExplorer-1.0.3-osx-x64.zip     (Intel)
+ADBPhoneExplorer-1.0.4-osx-arm64.zip   (Apple Silicon)
+ADBPhoneExplorer-1.0.4-osx-x64.zip     (Intel)
 ```
 
 Пакеты собираются командой `./package.sh`; версия берётся из `Directory.Build.props`. Установщик
@@ -283,7 +283,7 @@ content query --uri content://com.android.contacts/data --where "mimetype IN (�
 | Телефон не виден по Wi-Fi | Его нужно один раз подключить по USB и выполнить `adb tcpip 5555` (приложение делает это само, если кабель подключён); после перезагрузки телефона — повторить |
 | Экран импорта на телефоне появился, но контакты не добавились | Нажмите на телефоне **«Импорт»** — приложение только готовит файл; проверка после импорта покажет реальный результат |
 | «А по Bluetooth можно?» | Пока нет — у ADB нет транспорта Bluetooth, только USB или Wi-Fi; поддержка Bluetooth запланирована в следующих релизах |
-| Окно зависает после выбора другого телефона | Исправлено в 1.0.3: подключение идёт не в UI-потоке, обрывается за 15 с и отменяется кнопкой «Остановить»; если всё же повторится — пришлите `~/.config/ADBPhoneExplorer/diag.log` |
+| Окно зависает после выбора другого телефона | Исправлено в 1.0.4: подключение идёт не в UI-потоке, обрывается за 15 с и отменяется кнопкой «Остановить»; если всё же повторится — пришлите `~/.config/ADBPhoneExplorer/diag.log` |
 | Приложение зависло после пробуждения | Проверьте журнал системы: крах Cinnamon/muffin после выхода из S3 — проблема системы, не приложения |
 
 ## Лицензия

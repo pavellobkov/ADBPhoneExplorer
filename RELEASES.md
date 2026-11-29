@@ -9,34 +9,50 @@ The version comes from a single place — `<Version>` in [`Directory.Build.props
 
 ---
 
-## 1.0.3 — upcoming
+## 1.0.4
 
 Highlights:
 
-* **Windows x86 build** next to the x64 one (installer and portable ZIP).
-* The Windows installer upgrades a previous version in place: it reads the installed version, asks
-  to close a running application, removes the old files and rewrites the single "Apps & features"
-  entry.
-* The contact card no longer shows two rows of the same buttons: the "copy" links moved above the
-  main buttons, the "save photo to a file" link was removed.
-* Closing the main window asks for confirmation (close / cancel).
-* The status bar reports how long the contact list took to load.
-* Android SDK Platform-Tools can be downloaded from the application when `adb` is missing.
-* Bluetooth support is **not** in this release (see Limitations in the README); it is planned
-  later.
+* **Contact import works on Android 13 and newer.** Two reasons were found: the exported vCard did
+  not fold long lines (the phone's Contacts app answered "cannot read the file"), and a `file://`
+  URI is not readable by another application there. The file is now folded properly and passed
+  through a MediaStore content URI with a read grant; the import activity is opened explicitly, so
+  there is no "open with" chooser any more. The application waits for the confirmation on the phone
+  and reports how many contacts were really imported.
+* **Editing and deleting a contact no longer re-read the whole address book**: the phone is updated
+  and only the affected row is updated in the table.
+* Contact card: the copy links moved above the main buttons, the duplicated links inside the body
+  and the "save photo to a file" link were removed.
+* The error dialog can always be closed (scrollable message, limited height, `Esc`, resizable).
+* **Windows x86 build** next to the x64 one (installer and portable ZIP); the Windows installer
+  upgrades a previous version in place (asks to close a running app, removes stale files, keeps one
+  "Apps & features" entry).
+* Settings: clicking a phone in the device list fills the Wi-Fi address and port; a network scan
+  ("Find on the network") finds phones that returned to Wi-Fi; stale adb entries are skipped
+  instead of hanging the window (connection attempts run off the UI thread, fail in 15 s and can be
+  cancelled with "Stop").
+* Main window: action buttons on the first toolbar row, search / phone / appearance on the second
+  one (left aligned). Closing the window asks for confirmation. The status bar shows how long the
+  read took.
+* Call log: "incoming" and "outgoing" folders. File browser: the SD card and sub-folders list their
+  contents (full paths for the ADB sync protocol). 256×256 window icon, so the taskbar no longer
+  shows a placeholder.
+* Android SDK Platform-Tools can be downloaded from the application when `adb` is missing; `adb` is
+  searched in the Android SDK folders, not only in `PATH`.
+* Demo data: "Kolchak St. 12, Saint Petersburg" instead of the previous Moscow address.
 
 Artefacts:
 
 ```text
-adb-phone-explorer_1.0.3_amd64.deb                     Debian / Ubuntu / Linux Mint
-adb-phone-explorer-1.0.3-1-x86_64.pkg.tar.zst          Arch / Manjaro
-ADBPhoneExplorer-1.0.3-linux-x64.tar.gz                portable Linux build
-ADBPhoneExplorer-1.0.3-win-x64-setup.exe               Windows installer, 64-bit
-ADBPhoneExplorer-1.0.3-win-x86-setup.exe               Windows installer, 32-bit
-ADBPhoneExplorer-1.0.3-win-x64.zip                     portable Windows build, 64-bit
-ADBPhoneExplorer-1.0.3-win-x86.zip                     portable Windows build, 32-bit
-ADBPhoneExplorer-1.0.3-osx-arm64.zip                   macOS, Apple Silicon
-ADBPhoneExplorer-1.0.3-osx-x64.zip                     macOS, Intel
+adb-phone-explorer_1.0.4_amd64.deb                     Debian / Ubuntu / Linux Mint
+adb-phone-explorer-1.0.4-1-x86_64.pkg.tar.zst          Arch / Manjaro
+ADBPhoneExplorer-1.0.4-linux-x64.tar.gz                portable Linux build
+ADBPhoneExplorer-1.0.4-win-x64-setup.exe               Windows installer, 64-bit
+ADBPhoneExplorer-1.0.4-win-x86-setup.exe               Windows installer, 32-bit
+ADBPhoneExplorer-1.0.4-win-x64.zip                     portable Windows build, 64-bit
+ADBPhoneExplorer-1.0.4-win-x86.zip                     portable Windows build, 32-bit
+ADBPhoneExplorer-1.0.4-osx-arm64.zip                   macOS, Apple Silicon
+ADBPhoneExplorer-1.0.4-osx-x64.zip                     macOS, Intel
 ```
 
 ## 1.0.2
@@ -82,9 +98,9 @@ ADBPhoneExplorer-1.0.3-osx-x64.zip                     macOS, Intel
 5. Create the release on GitHub (the tag is `v<version>`):
 
    ```bash
-   git tag v1.0.3
+   git tag v1.0.4
    git push origin main --tags
-   gh release create v1.0.3 dist/* --title "ADB Phone Explorer 1.0.3" --notes-file RELEASES.md
+   gh release create v1.0.4 dist/* --title "ADB Phone Explorer 1.0.4" --notes-file RELEASES.md
    ```
 
    Without the GitHub CLI, attach the same files to the release manually on the web page.
