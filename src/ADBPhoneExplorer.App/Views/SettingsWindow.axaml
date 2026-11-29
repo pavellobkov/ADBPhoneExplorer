@@ -73,10 +73,12 @@
                   <Button Grid.Column="2" Content="{loc:Tr 'Обзор…'}" Command="{Binding BrowseAdbCommand}"
                           ToolTip.Tip="{loc:Tr 'Выбрать файл adb.exe (Android SDK Platform-Tools)'}" />
                 </Grid>
-                <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="10">
+                <Grid ColumnDefinitions="150,*,Auto,Auto" ColumnSpacing="10">
                   <TextBlock Text="{loc:Tr 'Серийный номер'}" VerticalAlignment="Center" />
                   <TextBox Grid.Column="1" Text="{Binding DeviceSerial}" Watermark="{loc:Tr 'любое подключённое устройство'}" />
                   <Button Grid.Column="2" Content="{loc:Tr 'Список устройств'}" Command="{Binding RefreshDevicesCommand}" />
+                  <Button Grid.Column="3" Content="{loc:Tr 'Найти в сети'}" Command="{Binding DiscoverWifiDevicesCommand}"
+                          ToolTip.Tip="{loc:Tr 'Найти телефоны с отладкой по Wi-Fi в локальной сети и подключиться'}" />
                 </Grid>
                 <Grid ColumnDefinitions="150,*,80" ColumnSpacing="10">
                   <TextBlock Text="{loc:Tr 'Wi-Fi адрес'}" VerticalAlignment="Center" />
@@ -92,7 +94,9 @@
                   </StackPanel>
                 </Grid>
 
-                <ListBox ItemsSource="{Binding Devices}" MaxHeight="110" FontSize="12" />
+                <ListBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                         MaxHeight="110" FontSize="12"
+                         ToolTip.Tip="{loc:Tr 'Нажмите на устройство: его адрес и порт подставятся в поля Wi-Fi'}" />
                 <TextBlock Text="{Binding AdbVersionText}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
 
                 <StackPanel Orientation="Horizontal" Spacing="8">

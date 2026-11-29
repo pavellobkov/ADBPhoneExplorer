@@ -367,6 +367,69 @@ internal static class Program
         // ---------- Threading: connection events from a background thread ----------
         await RunCrossThreadStateAsync(services, viewModel, failures);
 
+        // ---------- Switching to a phone that does not answer ----------
+        // Regression: the window used to freeze for the whole command timeout (30-60 s) while the
+        // connection attempt blocked the UI thread.
+        var wifiSettings = services.Settings.Clone();
+        wifiSettings.Connection.Mode = ConnectionMode.Wifi;
+        wifiSettings.Connection.WifiHost = "192.168.3.99";
+        wifiSettings.Connection.WifiPort = 5555;
+        wifiSettings.Connection.DeviceSerial = "192.168.3.99:5555";
+        wifiSettings.Connection.CommandTimeoutSeconds = 60;
+        services.ApplySettings(wifiSettings);
+
+        void CheckSwitch(string name, bool condition, string details = "")
+        {
+            if (condition)
+            {
+                Console.WriteLine($"  [ok] {name}");
+            }
+            else
+            {
+                failures.Add($"{name} — {details}");
+                Console.WriteLine($"  [FAIL] {name} — {details}");
+            }
+        }
+
+        var switchWatch = System.Diagnostics.Stopwatch.StartNew();
+        RunSync(() => viewModel.ConnectCommand.ExecuteAsync(null));
+        Pump();
+        switchWatch.Stop();
+
+        CheckSwitch("Недоступный телефон не подвешивает окно",
+            switchWatch.Elapsed < TimeSpan.FromSeconds(15),
+            $"{switchWatch.ElapsedMilliseconds} мс");
+        CheckSwitch("После неудачного подключения окно снова активно", !viewModel.IsBusy);
+
+        // Back to the demo phone so the remaining checks (and the close dialog) keep working.
+        var demoAgain = services.Settings.Clone();
+        demoAgain.Connection.Mode = ConnectionMode.Demo;
+        demoAgain.Connection.CommandTimeoutSeconds = 30;
+        services.ApplySettings(demoAgain);
+        RunSync(() => viewModel.ConnectCommand.ExecuteAsync(null));
+        Pump();
+        CheckSwitch("Демо-телефон подключается после неудачной попытки", viewModel.IsConnected);
+
+        // ---------- The error dialog must always be closable ----------
+        // A long message (the usage output of "adb shell content" is ~2 KB) used to grow the window
+        // past the screen, so the buttons were out of reach and the window could not be closed.
+        var longMessage = string.Join("\n", Enumerable.Range(1, 120)
+            .Select(index => $"usage: adb shell content insert --uri <URI> --bind <BINDING> … строка {index}"));
+        var errorDialog = new MessageDialog("Ошибка импорта", longMessage, "Понятно", null, "error");
+        errorDialog.Show();
+        Pump();
+
+        CheckSwitch("Окно ошибки не выше экрана",
+            errorDialog.Bounds.Height <= 660 && errorDialog.Bounds.Height > 0,
+            $"{errorDialog.Bounds.Height:0} px");
+        CheckSwitch("Окно ошибки можно растянуть", errorDialog.CanResize);
+
+        var dialogClosed = false;
+        errorDialog.Closed += (_, _) => dialogClosed = true;
+        errorDialog.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        Pump();
+        CheckSwitch("Окно ошибки закрывается по Esc", dialogClosed || !errorDialog.IsVisible);
+
         // ---------- Closing the main window: confirmation dialog ----------
         // This runs last: a confirmed close ends the session used by the checks above.
         void CheckClose(string name, bool condition, string details = "")
@@ -430,6 +493,17 @@ internal static class Program
         // App startup registers the real dialog service; in headless mode
         // modal windows must be emulated by NullDialogService (otherwise ShowDialog waits for the user).
         services.RegisterDialogs(new NullDialogService());
+
+        // 0. The toolbar commands follow the selection: a "Delete" button that stays disabled after
+        //    the user picks a row looks like a broken button.
+        viewModel.SelectedContact = null;
+        Pump();
+        var deleteDisabledWithoutSelection = !viewModel.DeleteCommand.CanExecute(null);
+        viewModel.SelectedContact = viewModel.Contacts.FirstOrDefault();
+        Pump();
+        Check("Кнопка «Удалить» включается при выборе контакта",
+            deleteDisabledWithoutSelection && viewModel.DeleteCommand.CanExecute(null),
+            $"без выбора: {deleteDisabledWithoutSelection}, с выбором: {viewModel.DeleteCommand.CanExecute(null)}");
 
         // 1. Deleting a contact from the main window.
         var before = viewModel.Contacts.Count;
@@ -1139,6 +1213,22 @@ internal static class Program
             string.Join(" | ", adbButtons));
 
         var adbViewModel = (SettingsViewModel)adbWindow.DataContext!;
+
+        // Clicking a phone in the list fills the Wi-Fi address and port.
+        adbViewModel.WifiHost = "192.168.0.1";
+        adbViewModel.WifiPort = 5555;
+        adbViewModel.SelectedDevice = "192.168.3.47:5555  ·  Online  ·  Samsung SM-A137F";
+        Pump();
+        Check("Выбор устройства подставляет Wi-Fi адрес и порт",
+            adbViewModel.WifiHost == "192.168.3.47" && adbViewModel.WifiPort == 5555
+            && adbViewModel.DeviceSerial == "192.168.3.47:5555",
+            $"{adbViewModel.WifiHost}:{adbViewModel.WifiPort} / {adbViewModel.DeviceSerial}");
+
+        adbViewModel.SelectedDevice = "R58M123456A  ·  Online  ·  USB phone";
+        Pump();
+        Check("USB-устройство не меняет Wi-Fi адрес",
+            adbViewModel.WifiHost == "192.168.3.47" && adbViewModel.DeviceSerial == "R58M123456A",
+            $"{adbViewModel.WifiHost} / {adbViewModel.DeviceSerial}");
         Check("Команда загрузки Platform-Tools доступна", adbViewModel.DownloadPlatformToolsCommand.CanExecute(null));
         RunSync(() => adbViewModel.DownloadPlatformToolsCommand.ExecuteAsync(null));
         Pump();

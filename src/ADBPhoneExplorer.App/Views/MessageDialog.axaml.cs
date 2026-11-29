@@ -13,6 +13,22 @@ public partial class MessageDialog : Window
     public MessageDialog()
     {
         InitializeComponent();
+
+        // Esc always closes the dialog, also when only "OK" is visible: a window that cannot be
+        // closed is worse than any error message.
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private void OnPreviewKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Escape || e.Handled)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var cancel = this.FindControl<Button>("CancelButton");
+        Close(cancel is null || !cancel.IsVisible);
     }
 
     public MessageDialog(
@@ -64,7 +80,11 @@ public partial class MessageDialog : Window
             await clipboard.SetTextAsync(ErrorLog.BuildCopyText(title, message));
         }
 
-        this.FindControl<TextBlock>("CopyStatus")!.IsVisible = true;
+        var status = this.FindControl<TextBlock>("CopyStatus");
+        if (status is not null)
+        {
+            status.IsVisible = true;
+        }
 
         // Also add it to the error log — in case the window has already been closed.
         ErrorLog.Record(title, message);

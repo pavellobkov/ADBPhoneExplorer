@@ -2,27 +2,42 @@
         xmlns:loc="using:ADBPhoneExplorer.App.Localization"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        
+
         x:Class="ADBPhoneExplorer.App.Views.MessageDialog"
-        Width="520" SizeToContent="Height"
-        CanResize="False"
+        Width="580" MinWidth="420" MinHeight="170" MaxHeight="640"
+        SizeToContent="Height"
+        CanResize="True"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         Title="{loc:Tr 'Сообщение'}">
 
+  <!-- The message scrolls: a long error text (for example the usage output of "adb shell content")
+       must never push the buttons off the screen — that window could not be closed at all. -->
   <Grid RowDefinitions="Auto,Auto" Margin="20">
-    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="14">
-      <Path Name="IconPath" Data="{StaticResource IconInfo}" Fill="{DynamicResource SkinAccentBrush}"
-            Width="28" Height="28" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0" />
-      <StackPanel Spacing="8">
-        <TextBlock Name="TitleText" Classes="title" TextWrapping="Wrap" />
-        <SelectableTextBlock Name="MessageText" TextWrapping="Wrap" Classes="muted" MaxWidth="440" />
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  MaxHeight="470">
+      <StackPanel Orientation="Horizontal" Spacing="14">
+        <Path Name="IconPath" Data="{StaticResource IconInfo}" Fill="{DynamicResource SkinAccentBrush}"
+              Width="28" Height="28" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,0,0" />
+        <StackPanel Spacing="8">
+          <TextBlock Name="TitleText" Classes="title" TextWrapping="Wrap" MaxWidth="460" />
+          <SelectableTextBlock Name="MessageText" TextWrapping="Wrap" Classes="muted" MaxWidth="460" />
+        </StackPanel>
       </StackPanel>
-    </StackPanel>
+    </ScrollViewer>
 
-    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,20,0,0">
-      <Button Name="CancelButton" Content="{loc:Tr 'Отмена'}" MinWidth="96" Click="OnCancel" />
-      <Button Name="OkButton" Content="OK" Classes="primary" MinWidth="96" IsDefault="True" Click="OnOk" />
-    </StackPanel>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,18,0,0">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <Button Classes="link" Content="{loc:Tr 'Копировать текст'}" Click="OnCopy"
+                ToolTip.Tip="{loc:Tr 'Скопировать заголовок и текст в буфер обмена'}" />
+        <TextBlock Name="CopyStatus" Text="{loc:Tr 'Скопировано'}" Classes="muted" FontSize="11"
+                   VerticalAlignment="Center" IsVisible="False" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Name="CancelButton" Content="{loc:Tr 'Отмена'}" MinWidth="96" IsCancel="True" Click="OnCancel" />
+        <Button Name="OkButton" Content="OK" Classes="primary" MinWidth="96" IsDefault="True" Click="OnOk" />
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

@@ -1072,7 +1072,7 @@ public sealed class SimulatedPhone
             email: "i.petrov@example.ru",
             organization: "ООО «Ромашка»", title: "Директор",
             note: "Друг детства", birthday: "1985-04-12", group: "Друзья",
-            address: ("ул. Ленина, 12", "Москва", "Москва", "101000", "Россия"));
+            address: ("ул. Колчака, 12", "Санкт-Петербург", "Санкт-Петербург", "190000", "Россия"));
 
         AddContact("Мария", "Сидорова", null, null,
             phones: new[] { ("+7 903 987-65-43", ContactsContract.PhoneType.Mobile) },

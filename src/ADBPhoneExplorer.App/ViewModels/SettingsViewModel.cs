@@ -195,6 +195,37 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public ObservableCollection<string> Devices { get; } = new();
 
+    /// <summary>The device the user clicked in the list (its address is copied into the fields).</summary>
+    [ObservableProperty]
+    private string? _selectedDevice;
+
+    partial void OnSelectedDeviceChanged(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        // The list shows "serial · state · model": take the serial and split "host:port".
+        var serial = value.Split('·')[0].Trim();
+        if (serial.Length == 0 || serial.StartsWith('('))
+        {
+            return;
+        }
+
+        DeviceSerial = serial;
+
+        var separator = serial.LastIndexOf(':');
+        if (separator <= 0 || !int.TryParse(serial[(separator + 1)..], out var port) || port <= 0)
+        {
+            return;
+        }
+
+        WifiHost = serial[..separator];
+        WifiPort = port;
+        AdbVersionText = Loc.T("Адрес Wi-Fi взят из устройства: {0}:{1}", WifiHost, WifiPort);
+    }
+
     /// <summary>Interface language options (the names are in the languages themselves).</summary>
     public IReadOnlyList<LanguageOption> LanguageOptions { get; } = LanguageInfo.All
         .Select(language => new LanguageOption(language.Code(), language.NativeName()))
@@ -436,6 +467,75 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Looks for phones that listen on the ADB port in the local network and connects to them.
+    /// adb does not search by itself, so a phone that came back to Wi-Fi has to be found this way.
+    /// </summary>
+    [RelayCommand]
+    private async Task DiscoverWifiDevicesAsync()
+    {
+        IsBusy = true;
+        AdbVersionText = Loc.T("Поиск телефонов в локальной сети…");
+        Devices.Clear();
+
+        try
+        {
+            var port = WifiPort > 0 ? WifiPort : WifiDeviceScanner.DefaultPort;
+            var progress = new Progress<(int Done, int Total)>(report =>
+                AdbVersionText = Loc.T("Поиск телефонов в сети: {0} из {1} адресов проверено", report.Done, report.Total));
+
+            var addresses = await WifiDeviceScanner.ScanAsync(port, progress).ConfigureAwait(true);
+            if (addresses.Count == 0)
+            {
+                AdbVersionText = Loc.T("Телефоны с включённой отладкой по Wi-Fi не найдены. Проверьте, что компьютер и телефон в одной сети, а на телефоне один раз выполнялась команда adb tcpip 5555.");
+                return;
+            }
+
+            var adbPath = AdbShellTransport.ResolveAdbPath(AdbPath);
+            var connected = new List<string>();
+            foreach (var address in addresses)
+            {
+                if (await AdbShellTransport.TryConnectAsync(adbPath, address).ConfigureAwait(true))
+                {
+                    connected.Add(address);
+                }
+            }
+
+            var known = _original.Connection.KnownWifiDevices;
+            foreach (var address in connected)
+            {
+                known = KnownWifiDevices.Add(known, address);
+            }
+
+            _original.Connection.KnownWifiDevices = known;
+
+            await RefreshDevicesAsync().ConfigureAwait(true);
+
+            if (connected.Count > 0)
+            {
+                // The first found phone becomes the Wi-Fi address of the settings.
+                var first = connected[0];
+                var separator = first.LastIndexOf(':');
+                if (separator > 0)
+                {
+                    WifiHost = first[..separator];
+                    if (int.TryParse(first[(separator + 1)..], out var foundPort))
+                    {
+                        WifiPort = foundPort;
+                    }
+                }
+            }
+
+            AdbVersionText = connected.Count == 0
+                ? Loc.T("Порты ADB открыты ({0}), но подключиться не удалось: {1}", addresses.Count, string.Join(", ", addresses))
+                : Loc.T("Подключено телефонов по Wi-Fi: {0} ({1})", connected.Count, string.Join(", ", connected));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
     /// Downloads Android SDK Platform-Tools through the application and points the settings at
     /// the unpacked adb. When the download fails, the official page is opened instead.
     /// </summary>
@@ -477,13 +577,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
         try
         {
             var path = AdbShellTransport.ResolveAdbPath(AdbPath);
-            var version = await AdbShellTransport.ProbeAdbVersionAsync(path).ConfigureAwait(true);
+            var version = await Task.Run(() => AdbShellTransport.ProbeAdbVersionAsync(path)).ConfigureAwait(true);
             var searched = string.Join(", ", AdbLocator.Candidates(AdbPath).Take(4));
             AdbVersionText = version is null
                 ? Loc.T("ADB не найден ({0}). Установите Android SDK Platform-Tools и укажите путь к adb вручную или добавьте его папку в PATH. Проверялись, например: {1}", path, searched)
                 : version + Environment.NewLine + Loc.T("Путь: {0}", path);
 
-            var found = (await AdbShellTransport.ListDevicesAsync(path).ConfigureAwait(true)).Count;
+            var found = (await Task.Run(() => AdbShellTransport
+                    .ListDevicesAsync(path, KnownWifiDevices.Parse(_original.Connection.KnownWifiDevices)))
+                .ConfigureAwait(true)).Count;
             SettingsPath = _services.SettingsStore.FilePath + Environment.NewLine +
                            Loc.T("Устройств найдено: {0}", found);
         }
@@ -501,10 +603,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
         {
             Devices.Clear();
             var path = AdbShellTransport.ResolveAdbPath(AdbPath);
-            var devices = await AdbShellTransport.ListDevicesAsync(path).ConfigureAwait(true);
+            var devices = await Task.Run(() => AdbShellTransport
+                    .ListDevicesAsync(path, KnownWifiDevices.Parse(_original.Connection.KnownWifiDevices)))
+                .ConfigureAwait(true);
             if (devices.Count == 0)
             {
-                Devices.Add(Loc.T("(нет устройств — проверьте кабель и отладку по USB)"));
+                Devices.Add(Loc.T("Устройств не найдено. Проверьте: кабель «для передачи данных» (не только зарядка), «Отладка по USB» включена, экран телефона разблокирован и запрос отладки подтверждён. Для Wi-Fi подключения телефон сначала нужно один раз подключить по USB и выполнить adb tcpip 5555."));
             }
             else
             {
@@ -512,6 +616,20 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 {
                     Devices.Add($"{device.Serial}  ·  {device.State}  ·  {device.Model}");
                 }
+
+                // Keep the list of Wi-Fi phones up to date (it is how a returned phone is found).
+                var known = _original.Connection.KnownWifiDevices;
+                foreach (var device in devices.Where(item => item.Serial.Contains(':', StringComparison.Ordinal)))
+                {
+                    known = KnownWifiDevices.Add(known, device.Serial);
+                }
+
+                if (!string.IsNullOrWhiteSpace(WifiHost))
+                {
+                    known = KnownWifiDevices.Add(known, $"{WifiHost.Trim()}:{WifiPort}");
+                }
+
+                _original.Connection.KnownWifiDevices = known;
             }
         }
         finally

@@ -21,6 +21,9 @@ public static class VCardWriter
     }
 
     /// <summary>Serializes a single contact.</summary>
+    /// <summary>Maximum length of a physical line, in octets (RFC 2426, section 2.6).</summary>
+    private const int FoldLimit = 75;
+
     public static string WriteSingle(Contact contact)
     {
         var sb = new StringBuilder();
@@ -28,73 +31,72 @@ public static class VCardWriter
         sb.Append("VERSION:3.0\r\n");
 
         var display = contact.EffectiveDisplayName;
-        sb.Append("FN:").Append(Escape(display)).Append("\r\n");
-        sb.Append("N:")
-            .Append(Escape(contact.LastName ?? string.Empty)).Append(';')
-            .Append(Escape(contact.FirstName ?? string.Empty)).Append(';')
-            .Append(Escape(contact.MiddleName ?? string.Empty)).Append(';')
-            .Append(Escape(contact.Prefix ?? string.Empty)).Append(';')
-            .Append(Escape(contact.Suffix ?? string.Empty)).Append("\r\n");
+        AppendFolded(sb, "FN:" + Escape(display));
+        AppendFolded(sb, "N:" + string.Join(';',
+            Escape(contact.LastName ?? string.Empty),
+            Escape(contact.FirstName ?? string.Empty),
+            Escape(contact.MiddleName ?? string.Empty),
+            Escape(contact.Prefix ?? string.Empty),
+            Escape(contact.Suffix ?? string.Empty),
+            string.Empty));
 
         if (!string.IsNullOrWhiteSpace(contact.Nickname))
         {
-            sb.Append("NICKNAME:").Append(Escape(contact.Nickname)).Append("\r\n");
+            AppendFolded(sb, "NICKNAME:" + Escape(contact.Nickname));
         }
 
         foreach (var phone in contact.Phones.Where(p => !p.IsEmpty))
         {
-            sb.Append("TEL;TYPE=").Append(PhoneTypeToken(phone.Type));
+            var line = new StringBuilder("TEL;TYPE=").Append(PhoneTypeToken(phone.Type));
             if (!string.IsNullOrWhiteSpace(phone.Label))
             {
-                sb.Append(";TYPE=").Append(SanitizeToken(phone.Label));
+                line.Append(";TYPE=").Append(SanitizeToken(phone.Label));
             }
 
-            sb.Append(':').Append(Escape(phone.Number)).Append("\r\n");
+            AppendFolded(sb, line.Append(':').Append(Escape(phone.Number)).ToString());
         }
 
         foreach (var email in contact.Emails.Where(e => !e.IsEmpty))
         {
-            sb.Append("EMAIL;TYPE=").Append(EmailTypeToken(email.Type))
-                .Append(':').Append(Escape(email.Address)).Append("\r\n");
+            AppendFolded(sb, "EMAIL;TYPE=" + EmailTypeToken(email.Type) + ":" + Escape(email.Address));
         }
 
         foreach (var address in contact.Addresses.Where(a => !a.IsEmpty))
         {
-            sb.Append("ADR;TYPE=").Append(AddressTypeToken(address.Type)).Append(':')
-                .Append(Escape(string.Empty)).Append(';')     // pobox
-                .Append(Escape(string.Empty)).Append(';')     // extended
-                .Append(Escape(address.Street ?? string.Empty)).Append(';')
-                .Append(Escape(address.City ?? string.Empty)).Append(';')
-                .Append(Escape(address.Region ?? string.Empty)).Append(';')
-                .Append(Escape(address.PostCode ?? string.Empty)).Append(';')
-                .Append(Escape(address.Country ?? string.Empty))
-                .Append("\r\n");
+            AppendFolded(sb, "ADR;TYPE=" + AddressTypeToken(address.Type) + ":" + string.Join(';',
+                string.Empty,                                  // pobox
+                string.Empty,                                  // extended
+                Escape(address.Street ?? string.Empty),
+                Escape(address.City ?? string.Empty),
+                Escape(address.Region ?? string.Empty),
+                Escape(address.PostCode ?? string.Empty),
+                Escape(address.Country ?? string.Empty)));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Organization) || !string.IsNullOrWhiteSpace(contact.JobTitle))
         {
-            sb.Append("ORG:").Append(Escape(contact.Organization ?? string.Empty));
+            var organization = "ORG:" + Escape(contact.Organization ?? string.Empty);
             if (!string.IsNullOrWhiteSpace(contact.Department))
             {
-                sb.Append(';').Append(Escape(contact.Department));
+                organization += ";" + Escape(contact.Department);
             }
 
-            sb.Append("\r\n");
+            AppendFolded(sb, organization);
 
             if (!string.IsNullOrWhiteSpace(contact.JobTitle))
             {
-                sb.Append("TITLE:").Append(Escape(contact.JobTitle!)).Append("\r\n");
+                AppendFolded(sb, "TITLE:" + Escape(contact.JobTitle!));
             }
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Website))
         {
-            sb.Append("URL:").Append(Escape(contact.Website!)).Append("\r\n");
+            AppendFolded(sb, "URL:" + Escape(contact.Website!));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Birthday))
         {
-            sb.Append("BDAY:").Append(Escape(contact.Birthday!)).Append("\r\n");
+            AppendFolded(sb, "BDAY:" + Escape(contact.Birthday!));
         }
 
         foreach (var im in contact.Ims.Where(i => !i.IsEmpty))
@@ -112,16 +114,53 @@ public static class VCardWriter
                 _ => "X-" + SanitizeToken(im.CustomProtocol ?? "CUSTOM")
             };
 
-            sb.Append("X-").Append(service).Append(':').Append(Escape(im.Handle)).Append("\r\n");
+            AppendFolded(sb, "X-" + service + ":" + Escape(im.Handle));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Note))
         {
-            sb.Append("NOTE:").Append(Escape(contact.Note!)).Append("\r\n");
+            AppendFolded(sb, "NOTE:" + Escape(contact.Note!));
         }
 
         sb.Append("END:VCARD\r\n");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Appends a logical line, folded so that no physical line is longer than
+    /// <see cref="FoldLimit"/> octets; continuations start with a space (RFC 2426, 2.6).
+    /// A multi-byte UTF-8 character is never split, that would corrupt the text.
+    /// </summary>
+    private static void AppendFolded(StringBuilder sb, string line)
+    {
+        if (line.Length == 0)
+        {
+            sb.Append("\r\n");
+            return;
+        }
+
+        var current = new StringBuilder();
+        var currentBytes = 0;
+        var first = true;
+
+        foreach (var rune in line.EnumerateRunes())
+        {
+            var size = rune.Utf8SequenceLength;
+            var limit = first ? FoldLimit : FoldLimit - 1;   // a continuation keeps the leading space
+
+            if (currentBytes + size > limit && current.Length > 0)
+            {
+                sb.Append(current).Append("\r\n");
+                current.Clear().Append(' ');
+                currentBytes = 1;
+                first = false;
+            }
+
+            current.Append(rune.ToString());
+            currentBytes += size;
+        }
+
+        sb.Append(current).Append("\r\n");
     }
 
     private static string Escape(string? value)

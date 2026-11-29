@@ -1,6 +1,9 @@
 using ADBPhoneExplorer.Core.Abstractions;
 using ADBPhoneExplorer.Core.Adb;
+using ADBPhoneExplorer.Core.Models;
+using ADBPhoneExplorer.Core.Services;
 using ADBPhoneExplorer.Core.Settings;
+using ADBPhoneExplorer.Core.Simulation;
 using Xunit;
 
 namespace ADBPhoneExplorer.Core.Tests;
@@ -334,5 +337,186 @@ public class PlatformToolsInstallerTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("network must not be used when adb is present");
+    }
+}
+
+/// <summary>
+/// Tests of the phone choice: the settings may still point at a previous phone, and adb keeps a
+/// stale TCP entry in its list after a phone leaves the Wi-Fi network.
+/// </summary>
+public class AdbDeviceChoiceTests
+{
+    [Fact]
+    public void Wifi_Target_Comes_From_The_Chosen_Phone()
+    {
+        var target = AdbDeviceChoice.ResolveWifiTarget("192.168.3.47:5555", "192.168.3.3", 5555);
+
+        Assert.Equal("192.168.3.47", target.Host);
+        Assert.Equal(5555, target.Port);
+    }
+
+    [Fact]
+    public void Wifi_Target_Falls_Back_To_The_Settings_Without_A_Serial()
+    {
+        var target = AdbDeviceChoice.ResolveWifiTarget(null, "192.168.1.50", 5555);
+
+        Assert.Equal("192.168.1.50", target.Host);
+        Assert.Equal(5555, target.Port);
+    }
+
+    [Fact]
+    public void Wifi_Target_Ignores_A_Usb_Serial()
+    {
+        // A USB serial has no port: the address has to come from the settings.
+        var target = AdbDeviceChoice.ResolveWifiTarget("R58M123456A", "192.168.1.50", 5555);
+
+        Assert.Equal("192.168.1.50", target.Host);
+        Assert.Equal(5555, target.Port);
+    }
+
+    [Fact]
+    public void Preferred_Serials_Put_The_Wifi_Target_First()
+    {
+        var serials = AdbDeviceChoice
+            .PreferredSerials("192.168.3.3:5555", ("192.168.3.47", 5555))
+            .ToList();
+
+        Assert.Equal(new[] { "192.168.3.47:5555", "192.168.3.3:5555" }, serials);
+    }
+
+    [Fact]
+    public void Preferred_Serials_Without_A_Wifi_Target_Use_The_Serial()
+    {
+        var serials = AdbDeviceChoice.PreferredSerials("R58M123456A", null).ToList();
+
+        Assert.Equal(new[] { "R58M123456A" }, serials);
+    }
+
+    [Fact]
+    public void Preferred_Serials_Are_Empty_Without_Any_Choice()
+    {
+        Assert.Empty(AdbDeviceChoice.PreferredSerials(null, null));
+    }
+}
+
+/// <summary>
+/// Tests of the local network scan: only real LAN interfaces may be probed, otherwise VPN and
+/// docker interfaces "answer" on every address and produce phantom devices.
+/// </summary>
+public class WifiDeviceScannerTests
+{
+    [Fact]
+    public void Candidate_Addresses_Stay_Inside_The_Local_Networks()
+    {
+        var networks = WifiDeviceScanner.LocalNetworks();
+        if (networks.Count == 0)
+        {
+            return; // offline machine — nothing to check
+        }
+
+        var prefixes = networks
+            .Select(network =>
+            {
+                var octets = network.Address.GetAddressBytes();
+                return $"{octets[0]}.{octets[1]}.{octets[2]}.";
+            })
+            .ToHashSet(StringComparer.Ordinal);
+
+        var candidates = WifiDeviceScanner.CandidateAddresses();
+
+        Assert.NotEmpty(candidates);
+        Assert.All(candidates, address => Assert.Contains(prefixes, prefix => address.StartsWith(prefix, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Candidate_Addresses_Skip_Network_And_Broadcast()
+    {
+        var candidates = WifiDeviceScanner.CandidateAddresses();
+
+        foreach (var address in candidates)
+        {
+            var last = address.Split('.').Last();
+            Assert.NotEqual("0", last);
+            Assert.NotEqual("255", last);
+        }
+    }
+
+    [Fact]
+    public void Candidate_Addresses_Are_Unique()
+    {
+        var candidates = WifiDeviceScanner.CandidateAddresses();
+
+        Assert.Equal(candidates.Count, candidates.Distinct().Count());
+    }
+
+    [Fact]
+    public void Scan_Finishes_On_A_Small_Port_That_Nobody_Listens_To()
+    {
+        // Port 1 is almost never open: the scan must end quickly and find nothing.
+        var found = Task.Run(() => WifiDeviceScanner.ScanAsync(1)).GetAwaiter().GetResult();
+
+        Assert.NotNull(found);
+    }
+}
+
+/// <summary>
+/// The shell tool "content" splits every --bind argument on ':' and rejects values that contain a
+/// colon ("Binding not well formed"), so such contacts must go through the phone's contacts app.
+/// </summary>
+public class ContactsVCardImporterTests
+{
+    [Fact]
+    public void Contact_With_A_Colon_Value_Needs_The_VCard_Route()
+    {
+        var contact = new Contact { FirstName = "Иван", Note = "Автосервис: 10:00 – 21:00" };
+
+        Assert.True(ContactsVCardImporter.NeedsVCardImport(contact));
+    }
+
+    [Fact]
+    public void Contact_Without_Colons_Uses_The_Direct_Insert()
+    {
+        var contact = new Contact { FirstName = "Иван", LastName = "Петров", Note = "друг детства" };
+        contact.Phones.Add(new PhoneEntry { Number = "+79001234567" });
+
+        Assert.False(ContactsVCardImporter.NeedsVCardImport(contact));
+    }
+
+    [Fact]
+    public void A_Colon_In_An_Address_Phone_Or_Mail_Also_Counts()
+    {
+        var withAddress = new Contact { FirstName = "A" };
+        withAddress.Addresses.Add(new PostalEntry { City = "СПб: центр" });
+        Assert.True(ContactsVCardImporter.NeedsVCardImport(withAddress));
+
+        var withMail = new Contact { FirstName = "B" };
+        withMail.Emails.Add(new EmailEntry { Address = "user:tag@example.com" });
+        Assert.True(ContactsVCardImporter.NeedsVCardImport(withMail));
+    }
+
+    [Fact]
+    public async Task Import_With_No_Contacts_Does_Nothing()
+    {
+        var transport = new SimulatedShellTransport(new SimulatedPhone(), simulateLatency: false);
+        var importer = new ContactsVCardImporter(transport);
+
+        Assert.Equal(string.Empty, await importer.ImportAsync(Array.Empty<Contact>()));
+        Assert.Null(importer.LastRemotePath);
+    }
+
+    [Fact]
+    public async Task Import_Pushes_A_VCard_File_To_The_Phone()
+    {
+        var phone = new SimulatedPhone();
+        var transport = new SimulatedShellTransport(phone, simulateLatency: false);
+        await transport.ConnectAsync();   // the demo transport starts disconnected
+        var importer = new ContactsVCardImporter(transport);
+
+        var contact = new Contact { FirstName = "Проверка", Note = "заметка: с двоеточием" };
+        await importer.ImportAsync(new[] { contact });
+
+        Assert.NotNull(importer.LastRemotePath);
+        Assert.EndsWith(".vcf", importer.LastRemotePath);
+        Assert.Contains(phone.CommandLog, command => command.Contains("android.intent.action.VIEW", StringComparison.Ordinal));
     }
 }

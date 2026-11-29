@@ -38,6 +38,13 @@ public sealed class ConnectionSettings
     /// <summary>ADB port for the Wi-Fi connection.</summary>
     public int WifiPort { get; set; } = 5555;
 
+    /// <summary>
+    /// Previously used Wi-Fi phones ("host:port", comma separated). adb forgets a phone as soon as
+    /// it leaves the network, so the application reconnects to these addresses when the list is
+    /// refreshed — otherwise a phone that came back to Wi-Fi stays invisible.
+    /// </summary>
+    public string KnownWifiDevices { get; set; } = string.Empty;
+
     /// <summary>Connect automatically on startup.</summary>
     public bool AutoConnect { get; set; } = true;
 

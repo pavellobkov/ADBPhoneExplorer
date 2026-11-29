@@ -32,6 +32,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private Avalonia.Threading.DispatcherTimer? _watchdog;
     private CancellationTokenSource? _pendingSearch;
     private CancellationTokenSource? _readOperation;
+
+    /// <summary>The current connection attempt (it can be cancelled with the "Stop" button).</summary>
+    private CancellationTokenSource? _connectOperation;
     private bool _operationStoppedByUser;
     private bool _refreshSelectedModule;
     private bool _isWatchdogBusy;
@@ -349,6 +352,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// From this number of contacts an import goes through the phone's contacts application
+    /// (one vCard file) instead of one shell command per field: it is correct and much faster.
+    /// </summary>
+    private const int VCardBatchThreshold = 20;
+
     private bool _suppressDeviceSelection;
 
     /// <summary>Skins/schemes are being rebuilt for a language switch — do not persist the selection.</summary>
@@ -361,7 +370,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        await _session.DisconnectAsync().ConfigureAwait(true);
+        await Task.Run(() => _session.DisconnectAsync()).ConfigureAwait(true);
         UpdateConnectionUi();
         await ConnectAsync().ConfigureAwait(true);
     }
@@ -384,8 +393,24 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 {
                     ("demo", "Online", Loc.T("Демонстрационный телефон"))
                 }
-                : (await AdbShellTransport.ListDevicesAsync(settings.Connection.AdbPath)
-                        .ConfigureAwait(true)).ToList();
+                : (await Task.Run(() => AdbShellTransport.ListDevicesAsync(
+                        settings.Connection.AdbPath,
+                        KnownWifiDevices.Parse(settings.Connection.KnownWifiDevices)))
+                    .ConfigureAwait(true)).ToList();
+
+            // Wi-Fi phones that answered are remembered: adb forgets them as soon as they leave the
+            // network, and this list is what brings them back on the next refresh.
+            var known = settings.Connection.KnownWifiDevices;
+            foreach (var device in found.Where(item => item.Serial.Contains(':', StringComparison.Ordinal)))
+            {
+                known = KnownWifiDevices.Add(known, device.Serial);
+            }
+
+            if (!string.Equals(known, settings.Connection.KnownWifiDevices, StringComparison.Ordinal))
+            {
+                settings.Connection.KnownWifiDevices = known;
+                _services.ApplySettings(settings);
+            }
 
             if (settings.Connection.Mode == ConnectionMode.Wifi
                 && !string.IsNullOrWhiteSpace(settings.Connection.WifiHost))
@@ -645,6 +670,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        using var connectOperation = new CancellationTokenSource();
+        _connectOperation = connectOperation;
+
         var refreshOnConnect = false;
         IsBusy = true;
         IsProgressVisible = true;
@@ -672,7 +700,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             // offer to download it instead of failing with a library error.
             await EnsureAdbAsync(progress).ConfigureAwait(true);
 
-            var ok = await _session.ConnectAsync(_services.Settings.Connection, progress).ConfigureAwait(true);
+            var ok = await _session
+                .ConnectAsync(_services.Settings.Connection, progress, connectOperation.Token)
+                .ConfigureAwait(true);
             if (!ok)
             {
                 StatusText = Loc.T("Ошибка подключения");
@@ -683,6 +713,30 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
             UpdateConnectionUi();
             StatusText = Loc.T("Подключено");
+
+            // A stale device entry (a phone that lost Wi-Fi) is skipped automatically: tell the
+            // user which phone is actually in use and remember it for the next launch.
+            if (_session.Transport is AdbShellTransport { LastNotice: { } notice } liveTransport)
+            {
+                StatusText = notice;
+
+                var connectedSettings = _services.Settings;
+                if (!string.IsNullOrWhiteSpace(liveTransport.Serial))
+                {
+                    connectedSettings.Connection.DeviceSerial = liveTransport.Serial;
+
+                    var separator = liveTransport.Serial.LastIndexOf(':');
+                    if (separator > 0 && int.TryParse(liveTransport.Serial[(separator + 1)..], out var livePort))
+                    {
+                        connectedSettings.Connection.WifiHost = liveTransport.Serial[..separator];
+                        connectedSettings.Connection.WifiPort = livePort;
+                        connectedSettings.Connection.KnownWifiDevices =
+                            KnownWifiDevices.Add(connectedSettings.Connection.KnownWifiDevices, liveTransport.Serial);
+                    }
+
+                    _services.ApplySettings(connectedSettings);
+                }
+            }
 
             // Keep the phone list up to date: the user may switch to another one.
             if (Devices.Count == 0)
@@ -698,6 +752,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
             refreshOnConnect = _services.Settings.Behaviour.RefreshOnConnect;
         }
+        catch (OperationCanceledException) when (connectOperation.IsCancellationRequested)
+        {
+            // The user pressed "Stop": the window never freezes, the attempt is simply abandoned.
+            StatusText = Loc.T("Подключение отменено");
+            UpdateConnectionUi();
+        }
         catch (Exception ex)
         {
             StatusText = Loc.T("Ошибка подключения");
@@ -705,11 +765,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
+            _connectOperation = null;
             IsBusy = false;
             IsProgressVisible = false;
             ProgressValue = 0;
             ConnectCommand.NotifyCanExecuteChanged();
             DisconnectCommand.NotifyCanExecuteChanged();
+            StopOperationCommand.NotifyCanExecuteChanged();
         }
 
         if (refreshOnConnect)
@@ -1027,16 +1089,17 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanStopOperation))]
     private void StopOperation()
     {
-        if (_readOperation is null)
+        if (_readOperation is null && _connectOperation is null)
         {
             return;
         }
 
         _operationStoppedByUser = true;
-        _readOperation.Cancel();
+        _readOperation?.Cancel();
+        _connectOperation?.Cancel();
     }
 
-    private bool CanStopOperation() => _readOperation is not null;
+    private bool CanStopOperation() => _readOperation is not null || _connectOperation is not null;
 
     private async Task RunReadOperationAsync(Func<CancellationToken, Task> action)
     {
@@ -1624,8 +1687,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedContactChanged(Contact? value)
     {
+        // Every command that works on the selected contact has to be re-checked: without this the
+        // "Delete" button stays disabled after a row is selected (it looked like a dead button).
         EditContactCommand.NotifyCanExecuteChanged();
         DialContactCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+        OpenContactCardCommand.NotifyCanExecuteChanged();
+        SendSmsCommand.NotifyCanExecuteChanged();
+        CopyPhoneCommand.NotifyCanExecuteChanged();
+        CopyContactDataCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand(CanExecute = nameof(CanDelete))]
@@ -2228,21 +2298,75 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var account = await ResolveAccountAsync().ConfigureAwait(true);
-            foreach (var contact in parsed)
+            // "content insert" cannot carry a value with a colon — the shell tool splits the
+            // binding on every colon ("Binding not well formed"). The phone's own contacts app
+            // imports a vCard file correctly, so such contacts (usually an address or a note) go
+            // through it; the user confirms the import on the phone.
+            var tricky = parsed.Where(ContactsVCardImporter.NeedsVCardImport).ToList();
+            var simple = parsed.Where(contact => !ContactsVCardImporter.NeedsVCardImport(contact)).ToList();
+
+            // A big import goes through the phone's contacts app: one vCard file instead of
+            // thousands of shell commands (and it is the only way for values with a colon).
+            var useVCardBatch = parsed.Count > VCardBatchThreshold;
+
+            if (useVCardBatch)
             {
-                await _session.Contacts.CreateContactAsync(contact, account).ConfigureAwait(true);
-                done++;
-                ProgressValue = 100.0 * done / total;
-                StatusText = Loc.T("Импорт контактов: {0} из {1}", done, total);
+                StatusText = Loc.T("Импорт через приложение контактов: {0}", total);
+                var importer = new ContactsVCardImporter(_session.Transport
+                    ?? throw new InvalidOperationException(Loc.T("Нет соединения с телефоном.")));
+                await importer.ImportAsync(parsed).ConfigureAwait(true);
+                done = total;
+                ProgressValue = 100;
+
+                StatusText = Loc.T("На телефоне откройте экран импорта и нажмите «Импорт»…");
+                var added = await importer
+                    .WaitForImportAsync(total, TimeSpan.FromSeconds(120))
+                    .ConfigureAwait(true);
+
+                await ReportImportResultAsync(added, total, importer.LastComponent).ConfigureAwait(true);
+            }
+            else
+            {
+                var account = await ResolveAccountAsync().ConfigureAwait(true);
+                foreach (var contact in simple)
+                {
+                    await _session.Contacts.CreateContactAsync(contact, account).ConfigureAwait(true);
+                    done++;
+                    ProgressValue = 100.0 * done / total;
+                    StatusText = Loc.T("Импорт контактов: {0} из {1}", done, total);
+                }
+
+                if (tricky.Count > 0)
+                {
+                    StatusText = Loc.T("Импорт через приложение контактов: {0} из {1}", done, total);
+                    var importer = new ContactsVCardImporter(_session.Transport
+                        ?? throw new InvalidOperationException(Loc.T("Нет соединения с телефоном.")));
+                    await importer.ImportAsync(tricky).ConfigureAwait(true);
+                    done += tricky.Count;
+                    ProgressValue = 100;
+
+                    StatusText = Loc.T("На телефоне откройте экран импорта и нажмите «Импорт»…");
+                    var addedByFile = await importer
+                        .WaitForImportAsync(tricky.Count, TimeSpan.FromSeconds(120))
+                        .ConfigureAwait(true);
+
+                    await ReportImportResultAsync(addedByFile + done - tricky.Count, total, importer.LastComponent)
+                        .ConfigureAwait(true);
+                }
             }
 
             RememberBackupFolder(path);
         }
         catch (Exception ex)
         {
+            // The "content" tool answers a rejected write with its own usage text (several kilobytes
+            // of help). That text must not fill the dialog: the log keeps it, the dialog explains it.
+            var details = ex.Message.Contains("usage: adb shell content", StringComparison.OrdinalIgnoreCase)
+                ? Loc.T("Телефон отклонил запись в контакты. Полный ответ утилиты content записан в журнал ошибок (Дополнительно → Открыть журнал ошибок).")
+                : ex.Message;
+
             await _services.Dialogs.ShowErrorAsync(Loc.T("Ошибка импорта"),
-                Loc.T("Импортировано {0} из {1}.", done, total) + Environment.NewLine + ex.Message).ConfigureAwait(true);
+                Loc.T("Импортировано {0} из {1}.", done, total) + Environment.NewLine + details).ConfigureAwait(true);
             return;
         }
         finally
@@ -2253,8 +2377,43 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         await RefreshAsync().ConfigureAwait(true);
-        await _services.Dialogs.ShowMessageAsync(Loc.T("Импорт завершён"),
-            Loc.T("Добавлено контактов: {0}.", done)).ConfigureAwait(true);
+
+        // The file route already reported the real result (it waits for the confirmation on the
+        // phone), so only the direct-insert route says "added N contacts" here.
+        if (done == total && parsed.Count <= VCardBatchThreshold)
+        {
+            await _services.Dialogs.ShowMessageAsync(Loc.T("Импорт завершён"),
+                Loc.T("Добавлено контактов: {0}.", done)).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Tells the user what really happened: the contacts application needs a confirmation on the
+    /// phone, so "the file has been opened" is not the same as "the contacts were imported".
+    /// </summary>
+    private async Task ReportImportResultAsync(int added, int expected, string? component)
+    {
+        if (added >= expected)
+        {
+            StatusText = Loc.T("Импортировано контактов: {0}", added);
+            await _services.Dialogs.ShowMessageAsync(Loc.T("Импорт завершён"),
+                Loc.T("Импортировано контактов: {0}.", added)).ConfigureAwait(true);
+            return;
+        }
+
+        if (added > 0)
+        {
+            StatusText = Loc.T("Импортировано контактов: {0} из {1}", added, expected);
+            await _services.Dialogs.ShowMessageAsync(Loc.T("Импорт завершён"),
+                Loc.T("Импортировано контактов: {0} из {1}. Остальные не подтверждены на телефоне.", added, expected))
+                .ConfigureAwait(true);
+            return;
+        }
+
+        StatusText = Loc.T("Импорт не подтверждён на телефоне");
+        await _services.Dialogs.ShowErrorAsync(Loc.T("Импорт не выполнен"),
+            Loc.T("На телефоне открылся экран импорта контактов, но подтверждение не нажато, поэтому контакты не добавились. Повторите импорт и нажмите на телефоне кнопку «Импорт». Приложение: {0}",
+                component ?? "Contacts")).ConfigureAwait(true);
     }
 
     private void RememberBackupFolder(string path)

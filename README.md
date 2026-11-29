@@ -9,6 +9,17 @@
 Desktop client for viewing and **editing Android phone contacts through ADB** — no root, nothing
 installed on the phone. Works on Linux (Linux Mint, Manjaro), Windows and macOS.
 
+> ### ⚠️ The phone's first connection is always over USB
+>
+> Android starts listening for ADB over Wi-Fi **only after `adb tcpip 5555` has been executed once**,
+> and that command needs a USB cable (or a rooted phone). So the order is always:
+>
+> **1) USB cable → 2) `adb tcpip 5555` (the app does it for you) → 3) Wi-Fi.**
+>
+> Wi-Fi is a *follow-up*, not a replacement: a brand-new phone, or a phone that has just rebooted,
+> is **invisible over Wi-Fi** until you plug the cable in once. The same is true for a second phone.
+> Details: [Connecting a real phone → Wi-Fi ADB](#wi-fi-adb--one-usb-connection-first).
+
 | | |
 |---|---|
 | **Contacts** | table view, search, sorting, editing, photos, vCard/CSV import and export |
@@ -103,7 +114,7 @@ ADBPhoneExplorer-1.0.3-win-x86-setup.exe   (32-bit systems)
 The portable variants `ADBPhoneExplorer-1.0.3-win-x64.zip` / `-win-x86.zip` work without
 installation (unpack and run).
 
-**macOS** — unpack the archive matching your Mac and drag the bundle to `/Applications`:
+**macOS** (not tested) — unpack the archive matching your Mac and drag the bundle to `/Applications`:
 
 ```text
 ADBPhoneExplorer-1.0.3-osx-arm64.zip   (Apple Silicon)
@@ -141,7 +152,69 @@ enable **demo mode** in Settings → Connection (`Demo`).
 2. Plug it in and allow the debugging prompt on the phone.
 3. `adb devices` must show the device in the `device` state.
 4. In the app: **File → Connect to the phone** (or `Ctrl+K`), or choose the phone from the list
-   of connected devices. Wi-Fi ADB is supported too (`Settings → Connection → Wi-Fi`).
+   of connected devices.
+
+### Wi-Fi ADB — one USB connection first
+
+> **A phone is NOT reachable over Wi-Fi until `adb tcpip <port>` has been run over USB at least
+> once.** This is how Android works, not a limitation of the application. After a phone reboot the
+> TCP mode is gone and the cable is needed again — the first connection of every new phone is USB.
+
+Android listens for ADB over TCP **only after it is switched on once over USB**, so the first
+connection is always with a cable:
+
+```bash
+adb devices            # the phone must be visible
+adb tcpip 5555         # switch adbd to TCP mode (the phone keeps it until it reboots)
+adb connect 192.168.1.50:5555
+```
+
+The app does the `adb tcpip` step itself when the phone is plugged in: choose
+**Settings → Connection → Wi-Fi**, enter the phone's address and port (5555 by default) and press
+Connect — the cable may stay plugged in for that first attempt. After a reboot the phone forgets
+the TCP mode and the cable is needed again.
+
+Devices with **Android 11+** have *Developer options → Wireless debugging*: it works without a
+cable, but the phone must be paired first — the pairing code is entered with the command line
+(`adb pair <ip>:<port>` then `adb connect <ip>:<pairing-port-shown-after-pairing>`); the application
+does not pair devices yet.
+
+**A phone that came back to Wi-Fi.** adb does not search for phones: when a phone leaves the
+network, its entry disappears, and when it returns **nothing connects to it automatically**. Press
+**Settings → Connection → "Find on the network"**: the application scans the local network for the
+ADB port (5555), runs `adb connect` on what answers and fills the list. Previously used Wi-Fi
+phones are remembered and reconnected whenever the device list is refreshed.
+
+**Two phones, or a phone that is still listed after leaving the Wi-Fi network.** ADB keeps a TCP
+device in its list for a while after the phone is gone, so the entry may look online while every
+command hangs on it. The application checks that the phone really answers (a short `echo` probe):
+a dead entry is dropped with `adb disconnect` and the next live phone is used instead — the status
+bar says which one, and the settings are updated to it. Each phone keeps its own address, so
+switching between them is **Settings → Connection → Wi-Fi** (address) or the device list in the
+toolbar.
+
+## Import, export and backups
+
+> ### ⚠️ Contact import needs two taps on the phone
+>
+> The import is performed by the phone's own **Contacts** application: the application copies a
+> vCard file to the phone, opens the import screen and **waits for you**. On the phone you have to
+> tap **"Import"** (and confirm the account to import into). If the confirmation is not pressed, no
+> contacts are added — the application checks the contact count afterwards and tells you exactly
+> that instead of pretending the import worked.
+
+What is supported today:
+
+| Data | Direction | Formats |
+|---|---|---|
+| **Contacts** | export **and** import (full featured) | vCard 3.0 (`.vcf`) and CSV, also multi-sync against a file |
+| **SMS** | export / import | own JSON backup (Advanced → Multi-sync → *SMS and calendar*) |
+| **Calendar** | export / import | iCalendar (`.ics`) |
+
+**Only contacts have a complete import/export pipeline** (merging, per-field editing, multi-sync).
+SMS and calendar are a simple backup and restore without merging. Call log, bookmarks, MMS,
+photos and a full phone-to-phone transfer are **planned for the next releases** — tell us if you
+need one of them first.
 
 ### Releases
 
@@ -185,6 +258,15 @@ table on a real phone), and data is read in chunks so the contact list fills pro
   this and offers "set photo from file" (sent through vCard).
 * Writes to read-only accounts (Exchange) are not possible.
 * MMS and two-way SMS/calendar sync are out of scope (read-only for those tables).
+* Imports go through the phone's Contacts application: the vCard file is copied to the phone, the
+  import screen opens and "Import" has to be pressed there once. The application waits for the
+  result and reports how many contacts were really added (on Android 13+ the file is passed as a
+  content URI — a plain `file://` is not readable by another app there).
+* Values with a colon (a note like "Автосервис: 10:00 – 21:00" or an address) cannot be written with
+  the shell command `content insert` — the tool splits every `--bind` argument on `:`. Such contacts
+  are imported through the phone's own contacts application (a vCard file is copied to the phone and
+  opened); big imports always go that way — it is both correct and much faster than thousands of
+  shell commands. The user confirms the import on the phone once.
 * **Bluetooth is not supported yet.** ADB knows only two transports: USB and TCP/IP (Wi-Fi), and
   Android has no ADB-over-Bluetooth channel. A Bluetooth connection needs a bridge on the phone
   first — a helper app, or Bluetooth tethering/PAN and then the usual TCP/IP transport. This is
@@ -199,7 +281,10 @@ table on a real phone), and data is read in chunks so the contact list fills pro
 | `adb.exe` was not found (Windows) | Install Android SDK Platform-Tools or let the app download them (Settings → Connection) |
 | `Permission Denial` for contacts | Rare firmware without `shell` access; see `docs/ANDROID_CONTENT_PROVIDER.md` |
 | Long contact list takes a while | The whole data table would be slow; the app filters by mimetype and reads in chunks |
+| Phone is not visible over Wi-Fi | It has to be connected over USB once and switched with `adb tcpip 5555` (the app does it when the cable is plugged in); after a reboot repeat it |
+| The import screen appeared on the phone but no contacts were added | Press **"Import"** on the phone — the application only prepares the file; the check afterwards reports the real result |
 | "Can it work over Bluetooth?" | Not yet — ADB has no Bluetooth transport, so only USB or Wi-Fi ADB; Bluetooth support is planned for a later version |
+| The window hangs after choosing another phone | Fixed since 1.0.3: the connection runs off the UI thread, fails within 15 s and can be cancelled with "Stop"; if it still happens, send `~/.config/ADBPhoneExplorer/diag.log` |
 | App freezes after the desktop resumes | Check the system journal — a Cinnamon/muffin crash after S3 resume is a system issue, not the app |
 
 ## License

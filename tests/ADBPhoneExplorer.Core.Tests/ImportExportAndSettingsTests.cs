@@ -407,3 +407,58 @@ public class CommandLimitTests
         Assert.True(ShellQuote.IsTooLong(new string('x', 1100)));
     }
 }
+
+/// <summary>
+/// The vCard export must be foldable: Samsung (and other strict parsers) refuse a file with lines
+/// longer than 75 octets, which is what long notes produced.
+/// </summary>
+public class VCardFoldingTests
+{
+    [Fact]
+    public void Long_Values_Are_Folded_To_75_Octets()
+    {
+        var contact = new Contact
+        {
+            FirstName = "Тест",
+            LastName = "ДлиннаяЗаметка",
+            Note = string.Concat(Enumerable.Repeat("Автосервис: 10:00 – 21:00. Менял шины Паша в августе 2017. ", 40))
+        };
+
+        var text = VCardWriter.Write(new[] { contact });
+        var lines = text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.All(lines, line => Assert.True(
+            System.Text.Encoding.UTF8.GetByteCount(line) <= 75,
+            $"строка длиннее 75 байт: {line.Length} символов"));
+
+        Assert.Contains(lines, line => line.StartsWith(' '));
+    }
+
+    [Fact]
+    public void A_Folded_Contact_Is_Read_Back_Unchanged()
+    {
+        var note = string.Concat(Enumerable.Repeat("строка с двоеточием: и запятой, и точкой с запятой; ", 30));
+        var contact = new Contact { FirstName = "Иван", LastName = "Петров", Note = note };
+        contact.Phones.Add(new PhoneEntry { Number = "+79001234567" });
+
+        var text = VCardWriter.Write(new[] { contact });
+        var parsed = VCardReader.Read(text);
+
+        Assert.Single(parsed);
+        Assert.Equal("Иван", parsed[0].FirstName);
+        Assert.Equal(note, parsed[0].Note);
+        Assert.Equal("+79001234567", parsed[0].Phones[0].Number);
+    }
+
+    [Fact]
+    public void Multi_Byte_Characters_Are_Not_Split()
+    {
+        var contact = new Contact { FirstName = new string('Ж', 200) };
+
+        var text = VCardWriter.Write(new[] { contact });
+
+        Assert.DoesNotContain('\uFFFD', text);
+        var parsed = VCardReader.Read(text);
+        Assert.Equal(new string('Ж', 200), parsed[0].FirstName);
+    }
+}
